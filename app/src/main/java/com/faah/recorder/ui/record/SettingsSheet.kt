@@ -1,16 +1,23 @@
 package com.faah.recorder.ui.record
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -26,9 +33,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -38,11 +46,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.faah.recorder.camera.CameraCapabilities
 import com.faah.recorder.data.CameraSettings
 import com.faah.recorder.data.PrompterSettings
@@ -71,14 +84,8 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetMaxWidth = if (landscape) 400.dp else BottomSheetDefaults.SheetMaxWidth,
-        containerColor = Faah.Surface,
-        contentColor = Faah.Text,
-    ) {
-        Column(Modifier.fillMaxWidth()) {
+    val body: @Composable (fillHeight: Boolean) -> Unit = { fillHeight ->
+        Column(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.fillMaxHeight().padding(top = 16.dp) else Modifier)) {
             Text(
                 "Ajustes",
                 style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold),
@@ -91,6 +98,7 @@ fun SettingsSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .then(if (fillHeight) Modifier.weight(1f) else Modifier)
                     .verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -109,6 +117,57 @@ fun SettingsSheet(
             }
         }
     }
+
+    if (landscape) {
+        BackHandler(onBack = onDismiss)
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(400.dp)
+                    .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+                    .background(Faah.Surface)
+                    // Absorbs taps on the panel so they do not reach the scrim behind it.
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            ) {
+                body(true)
+            }
+        }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Faah.Surface,
+            contentColor = Faah.Text,
+        ) {
+            HideSystemBarsInDialog()
+            body(false)
+        }
+    }
+}
+
+/** The sheet's dialog window does not inherit the activity's hidden system bars, so hide them here too. */
+@Composable
+private fun HideSystemBarsInDialog() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        if (window != null) {
+            WindowCompat.getInsetsController(window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {}
+    }
 }
 
 @Composable
@@ -122,6 +181,8 @@ private fun TeleprompterTab(
         thumbColor = Faah.Text,
         activeTrackColor = Faah.Text,
         inactiveTrackColor = Faah.Chip,
+        activeTickColor = Color.Transparent,
+        inactiveTickColor = Color.Transparent,
     )
 
     LabeledControl(label = "Velocidade", value = "${prompter.wpm} palavras/min") {
@@ -280,17 +341,23 @@ private fun LabeledControl(label: String, value: String, control: @Composable ()
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) Faah.Text else Faah.Chip)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .minimumInteractiveComponentSize()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = if (selected) Faah.Ink else Faah.Text,
-        )
+        Box(
+            Modifier
+                .height(40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (selected) Faah.Text else Faah.Chip)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                color = if (selected) Faah.Ink else Faah.Text,
+            )
+        }
     }
 }

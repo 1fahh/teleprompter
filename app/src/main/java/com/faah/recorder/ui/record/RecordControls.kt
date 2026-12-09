@@ -169,6 +169,7 @@ fun BoxScope.RecordDock(
             .then(if (landscape) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
             .background(scrim)
             .padding(padding),
+        contentAlignment = Alignment.Center,
     ) {
         if (landscape) {
             Row(

@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
@@ -75,9 +73,7 @@ fun CameraSettingsPanel(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 28.dp),
+        modifier.padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(SectionGap),
     ) {
         FilterSection(settings, capabilities, effectsAvailable, onChange)

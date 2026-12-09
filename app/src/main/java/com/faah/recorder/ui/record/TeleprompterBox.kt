@@ -133,7 +133,6 @@ fun TeleprompterBox(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(scrollState, enabled = !editMode)
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
@@ -144,7 +143,8 @@ fun TeleprompterBox(
                                 blendMode = BlendMode.DstIn,
                             )
                         }
-                    },
+                    }
+                    .verticalScroll(scrollState, enabled = !editMode),
             ) {
                 Text(
                     text = text,

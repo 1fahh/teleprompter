@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,12 +158,13 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
     LaunchedEffect(engine) { engine.messages.collect { say(it) } }
 
     val rotation = rememberDisplayRotation()
+    val currentRotation by rememberUpdatedState(rotation)
     LaunchedEffect(hasCamera) { if (hasCamera) engine.loadCapabilities() }
     val resolved = remember(cameraSettings, caps) { caps?.let { cameraSettings.resolve(it) } }
-    LaunchedEffect(resolved?.bind, caps, rotation, hasCamera) {
+    LaunchedEffect(resolved?.bind, caps, hasCamera) {
         val target = resolved ?: return@LaunchedEffect
         if (hasCamera && !engine.state.value.isActive) {
-            engine.bind(lifecycleOwner, previewView.surfaceProvider, target.bind, rotation)
+            engine.bind(lifecycleOwner, previewView.surfaceProvider, target.bind, currentRotation)
         }
     }
     LaunchedEffect(resolved?.live) { resolved?.live?.let(engine::applyLive) }
@@ -423,6 +425,32 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 CountdownOverlay(remaining = recState.remaining)
             }
         }
+
+        if (sheetOpen) {
+            SettingsSheet(
+                prompter = prompter,
+                camera = cameraSettings,
+                capabilities = caps ?: CameraCapabilities.MINIMAL,
+                effectsAvailable = effectsAvailable,
+                isRecording = recState.isActive,
+                landscape = landscape,
+                onPrompterChange = app.settings::updatePrompter,
+                onCameraChange = { transform -> app.settings.updateCamera(transform) },
+                onEditBox = {
+                    sheetOpen = false
+                    editMode = true
+                    say("Arraste a caixa. Use o canto para mudar o tamanho.")
+                },
+                onResetBox = {
+                    sheetOpen = false
+                    app.settings.updatePrompter {
+                        if (landscape) it.copy(landscapeBox = null) else it.copy(portraitBox = null)
+                    }
+                    say("Caixa de volta para perto da câmera")
+                },
+                onDismiss = { sheetOpen = false },
+            )
+        }
     }
 
     if (confirmLeave) {
@@ -462,32 +490,6 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                     }
                 }
             },
-        )
-    }
-
-    if (sheetOpen) {
-        SettingsSheet(
-            prompter = prompter,
-            camera = cameraSettings,
-            capabilities = caps ?: CameraCapabilities.MINIMAL,
-            effectsAvailable = effectsAvailable,
-            isRecording = recState.isActive,
-            landscape = landscape,
-            onPrompterChange = app.settings::updatePrompter,
-            onCameraChange = { transform -> app.settings.updateCamera(transform) },
-            onEditBox = {
-                sheetOpen = false
-                editMode = true
-                say("Arraste a caixa. Use o canto para mudar o tamanho.")
-            },
-            onResetBox = {
-                sheetOpen = false
-                app.settings.updatePrompter {
-                    if (landscape) it.copy(landscapeBox = null) else it.copy(portraitBox = null)
-                }
-                say("Caixa de volta para perto da câmera")
-            },
-            onDismiss = { sheetOpen = false },
         )
     }
 }

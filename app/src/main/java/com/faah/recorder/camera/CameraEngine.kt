@@ -183,28 +183,27 @@ class CameraEngine(private val context: Context) : AutoCloseable {
     }
 
     fun stop(): Unit {
-        when (_state.value) {
-            is RecState.Recording, is RecState.Paused -> stopRecording(discardTake = false)
-            is RecState.Countdown -> discard()
-            else -> Unit
+        val take = activeTake ?: return
+        when {
+            _state.value == RecState.Finalizing -> Unit
+            take.recording != null -> stopRecording(discardTake = false)
+            else -> discard()
         }
     }
 
     fun discard(): Unit {
         val take = activeTake ?: return
-        when (_state.value) {
-            is RecState.Countdown -> {
-                take.countdown?.cancel()
-                complete(RecResult.Discarded)
-            }
-            is RecState.Recording, is RecState.Paused -> stopRecording(discardTake = true)
-            else -> Unit
+        if (_state.value == RecState.Finalizing) return
+        // The recording exists from beginCapture on, even before CameraX reports Start, so it decides how to stop.
+        if (take.recording != null) {
+            stopRecording(discardTake = true)
+        } else {
+            take.countdown?.cancel()
+            complete(RecResult.Discarded)
         }
     }
 
     override fun close(): Unit {
-        // Before the Start event the state is still Idle, so discard() cannot reach a recording that already started.
-        if (_state.value == RecState.Idle) activeTake?.discard = true
         discard()
         scope.cancel()
         cameraProvider?.unbindAll()
@@ -236,7 +235,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
                 .setResolutionSelector(previewResolution)
                 .setTargetFrameRate(fpsRange)
                 .setTargetRotation(rotation)
-                .setMirrorMode(mirror)
+                .setMirrorMode(MirrorMode.MIRROR_MODE_ON_FRONT_ONLY)
                 .apply { if (config.hdr) setDynamicRange(DynamicRange.HLG_10_BIT) }
                 .build()
                 .also { it.setSurfaceProvider(request.surfaceProvider) }
@@ -334,16 +333,20 @@ class CameraEngine(private val context: Context) : AutoCloseable {
         try {
             var pending = capture.output.prepareRecording(context, FileOutputOptions.Builder(take.file).build())
             if (withAudio && hasMicPermission()) pending = pending.withAudioEnabled()
-            take.recording = pending.start(ContextCompat.getMainExecutor(context)) { onRecordEvent(it) }
+            take.recording = pending.start(ContextCompat.getMainExecutor(context)) { onRecordEvent(take, it) }
         } catch (e: Exception) {
             complete(RecResult.Failed(START_FAILED))
         }
     }
 
-    private fun onRecordEvent(event: VideoRecordEvent) {
+    private fun onRecordEvent(take: ActiveTake, event: VideoRecordEvent) {
+        if (take !== activeTake) {
+            if (event is VideoRecordEvent.Finalize) take.file.delete()
+            return
+        }
         val elapsedMs = event.recordingStats.recordedDurationNanos / 1_000_000
         when (event) {
-            is VideoRecordEvent.Start -> _state.value = RecState.Recording(0, 0f)
+            is VideoRecordEvent.Start -> if (_state.value != RecState.Finalizing) _state.value = RecState.Recording(0, 0f)
             is VideoRecordEvent.Status -> {
                 val audio = event.recordingStats.audioStats
                 audioLevel = if (audio.hasAudio()) sqrt(audio.audioAmplitude.coerceIn(0.0, 1.0)).toFloat() else 0f
@@ -355,13 +358,12 @@ class CameraEngine(private val context: Context) : AutoCloseable {
             }
             is VideoRecordEvent.Pause -> if (_state.value is RecState.Recording) _state.value = RecState.Paused(elapsedMs)
             is VideoRecordEvent.Resume -> if (_state.value is RecState.Paused) _state.value = RecState.Recording(elapsedMs, audioLevel)
-            is VideoRecordEvent.Finalize -> onFinalize(event, elapsedMs)
+            is VideoRecordEvent.Finalize -> onFinalize(take, event, elapsedMs)
             else -> Unit
         }
     }
 
-    private fun onFinalize(event: VideoRecordEvent.Finalize, durationMs: Long) {
-        val take = activeTake ?: return
+    private fun onFinalize(take: ActiveTake, event: VideoRecordEvent.Finalize, durationMs: Long) {
         val keep = !take.discard && event.error in SAVABLE_ERRORS && take.file.length() > 0
         if (!keep) take.file.delete()
         complete(
