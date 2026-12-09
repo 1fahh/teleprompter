@@ -16,12 +16,17 @@ adb uninstall $PKG >/dev/null 2>&1 || true
 adb install -r "$APK" >/dev/null
 adb shell pm grant $PKG android.permission.CAMERA
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
+# Android shows a one-time "Viewing full screen" prompt over immersive apps that swallows the first tap.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 2; shot 01-list-empty
+# adb shell joins its arguments into one remote command line, so the text needs its own quotes.
+TEXT="Fala, pessoal! Este é um roteiro de teste do Faah Recorder com várias palavras para rolar na tela enquanto eu gravo um take curto."
 adb shell am start -W -a android.intent.action.SEND -t text/plain \
-  --es android.intent.extra.TEXT "Fala, pessoal! Este é um roteiro de teste do Faah Recorder com várias palavras para rolar na tela enquanto eu gravo um take curto." \
-  -n $PKG/.MainActivity >/dev/null; sleep 2; shot 02-editor
+  --es android.intent.extra.TEXT "'$TEXT'" \
+  -n $PKG/.MainActivity >/dev/null || fail "share intent did not start the app"
+sleep 2; shot 02-editor
 ui find "palavras" >/dev/null || fail "editor did not show the word count"
 
 ui tap "Gravar"; sleep 4; shot 03-record-idle
