@@ -50,6 +50,7 @@ object Ic {
     val Timer = L.drawable.lucide_ic_timer
     val Landscape = L.drawable.lucide_ic_rectangle_horizontal
     val Portrait = L.drawable.lucide_ic_rectangle_vertical
+    val Lines = L.drawable.lucide_ic_text_align_start
 }
 
 @Composable
