@@ -1,0 +1,296 @@
+package com.faah.recorder.ui.record
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.faah.recorder.camera.CameraCapabilities
+import com.faah.recorder.data.CameraSettings
+import com.faah.recorder.data.PrompterSettings
+import com.faah.recorder.data.RecordOrientation
+import com.faah.recorder.ui.Ic
+import com.faah.recorder.ui.LucideIcon
+import com.faah.recorder.ui.theme.Faah
+import kotlin.math.roundToInt
+
+private val Outline = Color(0xFF3A3A3F)
+private val WpmSteps = (PrompterSettings.WPM_RANGE.last - PrompterSettings.WPM_RANGE.first) / PrompterSettings.WPM_STEP - 1
+private val FontSteps = PrompterSettings.FONT_RANGE.last - PrompterSettings.FONT_RANGE.first - 1
+
+@Composable
+fun SettingsSheet(
+    prompter: PrompterSettings,
+    camera: CameraSettings,
+    capabilities: CameraCapabilities,
+    effectsAvailable: Boolean,
+    isRecording: Boolean,
+    landscape: Boolean,
+    onPrompterChange: ((PrompterSettings) -> PrompterSettings) -> Unit,
+    onCameraChange: ((CameraSettings) -> CameraSettings) -> Unit,
+    onEditBox: () -> Unit,
+    onResetBox: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetMaxWidth = if (landscape) 400.dp else BottomSheetDefaults.SheetMaxWidth,
+        containerColor = Faah.Surface,
+        contentColor = Faah.Text,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                "Ajustes",
+                style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+            )
+            PrimaryTabRow(selectedTabIndex = tab, containerColor = Faah.Surface, contentColor = Faah.Text) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Teleprompter") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Câmera") })
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                if (tab == 0) {
+                    TeleprompterTab(prompter, onPrompterChange, onEditBox, onResetBox)
+                } else {
+                    CameraSettingsPanel(
+                        settings = camera,
+                        capabilities = capabilities,
+                        effectsAvailable = effectsAvailable,
+                        isRecording = isRecording,
+                        onChange = onCameraChange,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeleprompterTab(
+    prompter: PrompterSettings,
+    onPrompterChange: ((PrompterSettings) -> PrompterSettings) -> Unit,
+    onEditBox: () -> Unit,
+    onResetBox: () -> Unit,
+) {
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = Faah.Text,
+        activeTrackColor = Faah.Text,
+        inactiveTrackColor = Faah.Chip,
+    )
+
+    LabeledControl(label = "Velocidade", value = "${prompter.wpm} palavras/min") {
+        Slider(
+            value = prompter.wpm.toFloat(),
+            onValueChange = { v ->
+                val wpm = (v / PrompterSettings.WPM_STEP).roundToInt() * PrompterSettings.WPM_STEP
+                onPrompterChange { it.copy(wpm = wpm.coerceIn(PrompterSettings.WPM_RANGE)) }
+            },
+            valueRange = PrompterSettings.WPM_RANGE.first.toFloat()..PrompterSettings.WPM_RANGE.last.toFloat(),
+            steps = WpmSteps,
+            colors = sliderColors,
+        )
+    }
+
+    LabeledControl(label = "Tamanho da letra", value = "${prompter.fontSp}") {
+        Slider(
+            value = prompter.fontSp.toFloat(),
+            onValueChange = { v ->
+                val size = v.roundToInt().coerceIn(PrompterSettings.FONT_RANGE)
+                onPrompterChange { it.copy(fontSp = size) }
+            },
+            valueRange = PrompterSettings.FONT_RANGE.first.toFloat()..PrompterSettings.FONT_RANGE.last.toFloat(),
+            steps = FontSteps,
+            colors = sliderColors,
+        )
+    }
+
+    LabeledControl(label = "Fundo da caixa", value = "${(prompter.boxOpacity * 100).roundToInt()}%") {
+        Slider(
+            value = prompter.boxOpacity,
+            onValueChange = { v ->
+                val opacity = (v * 20).roundToInt() / 20f
+                onPrompterChange { it.copy(boxOpacity = opacity) }
+            },
+            valueRange = 0f..0.9f,
+            steps = 17,
+            colors = sliderColors,
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Contagem antes de gravar", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrompterSettings.COUNTDOWN_OPTIONS.forEach { seconds ->
+                Chip(
+                    label = if (seconds == 0) "Sem" else "$seconds s",
+                    selected = prompter.countdownSec == seconds,
+                    onClick = { onPrompterChange { it.copy(countdownSec = seconds) } },
+                )
+            }
+        }
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = prompter.scrollWithRecording,
+                role = Role.Switch,
+                onValueChange = { on -> onPrompterChange { it.copy(scrollWithRecording = on) } },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            "Rolar o texto junto com a gravação",
+            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            modifier = Modifier.padding(end = 16.dp),
+        )
+        Switch(
+            checked = prompter.scrollWithRecording,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Faah.Ink,
+                checkedTrackColor = Faah.Text,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Faah.Text,
+                uncheckedTrackColor = Outline,
+                uncheckedBorderColor = Color.Transparent,
+            ),
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Orientação", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Faah.Chip)
+                .padding(3.dp),
+        ) {
+            RecordOrientation.entries.forEach { option ->
+                val selected = option == prompter.orientation
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(if (selected) Faah.Text else Color.Transparent)
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onPrompterChange { it.copy(orientation = option) } },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        option.label,
+                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (selected) Faah.Ink else Faah.Text,
+                    )
+                }
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .border(1.dp, Outline, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onEditBox),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LucideIcon(Ic.Move, null, tint = Faah.Text, size = 18.dp)
+            Text("Mover e redimensionar a caixa", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+        }
+    }
+
+    TextButton(
+        onClick = onResetBox,
+        modifier = Modifier.fillMaxWidth().height(40.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = Faah.Muted),
+    ) {
+        Text("Voltar a caixa para perto da câmera", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
+    }
+}
+
+@Composable
+private fun LabeledControl(label: String, value: String, control: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
+            Text(value, style = TextStyle(fontSize = 15.sp), color = Faah.Muted)
+        }
+        control()
+    }
+}
+
+@Composable
+private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) Faah.Text else Faah.Chip)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            color = if (selected) Faah.Ink else Faah.Text,
+        )
+    }
+}
