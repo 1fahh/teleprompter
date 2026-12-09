@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Roteiro e gravações</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font-family:inherit;cursor:pointer}
+.ib{width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:#F5F5F6;display:flex;align-items:center;justify-content:center;flex:none}
+.ib:hover{background:#1C1C1F}
+textarea::placeholder,input::placeholder{color:#6E6E76}
+textarea{scrollbar-width:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0B0C; color: #F5F5F6; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+  <header style="padding: 48px 8px 6px; display: flex; align-items: center; gap: 4px">
+    <a class="ib" href="Main.dc.html" aria-label="Voltar para os roteiros"><svg class="i" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+    <p style="margin: 0; flex: 1; text-align: center; font-size: 16px; font-weight: 600">Roteiro</p>
+    <button class="ib" type="button" aria-label="Apagar roteiro" onClick="{{ askDeleteScript }}"><svg class="i" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+  </header>
+
+  <div role="tablist" style="margin: 4px 16px 10px; padding: 4px; border-radius: 12px; background: #151517; display: flex; gap: 4px">
+    <button type="button" role="tab" aria-selected="{{ onText }}" onClick="{{ showText }}" style="flex: 1; height: 36px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{ textTabBg }}; color: {{ textTabFg }}">Texto</button>
+    <button type="button" role="tab" aria-selected="{{ onTakes }}" onClick="{{ showTakes }}" style="flex: 1; height: 36px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{ takesTabBg }}; color: {{ takesTabFg }}">Gravações · {{ takeCount }}</button>
+  </div>
+
+  <sc-if value="{{ onText }}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px">
+      <label for="tt" style="position: absolute; left: -9999px">Título</label>
+      <input id="tt" value="{{ title }}" onChange="{{ onTitle }}" placeholder="Título" style="font-family: inherit; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; color: #F5F5F6; background: transparent; border: 0; outline: none; padding: 6px 0">
+      <label for="tb" style="position: absolute; left: -9999px">Texto do roteiro</label>
+      <textarea id="tb" value="{{ body }}" onChange="{{ onBody }}" placeholder="Cole ou escreva seu roteiro aqui…" style="flex: 1; min-height: 0; font-family: inherit; font-size: 17px; line-height: 1.6; color: #E4E4E7; background: transparent; border: 0; outline: none; resize: none; padding: 6px 0 12px"></textarea>
+    </div>
+    <p style="margin: 0; padding: 10px 20px 0; border-top: 1px solid #1C1C1F; font-size: 13px; font-weight: 500; color: #A1A1A8">{{ words }} palavras · ~{{ estimate }} a 140 palavras/min</p>
+  </sc-if>
+
+  <sc-if value="{{ onTakes }}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 2px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{ takes }}" as="t" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 2px; padding: 10px 6px 10px 10px; border-radius: 16px; background: #151517; border: 1px solid #232326">
+          <a href="Revisao.dc.html" aria-label="Assistir {{ t.label }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px">
+            <div style="width: 54px; height: 72px; border-radius: 10px; background: #26262A; display: flex; align-items: center; justify-content: center; flex: none">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="fill: #F5F5F6"><path d="M7 4.5v15l12-7.5z"></path></svg>
+            </div>
+            <div style="min-width: 0; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-size: 16px; font-weight: 600">{{ t.label }}</span>
+              <span style="font-size: 13px; color: #A1A1A8; white-space: nowrap">{{ t.when }} · {{ t.dur }}</span>
+              <sc-if value="{{ t.saved }}" hint-placeholder-val="{{ false }}">
+                <span style="display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: #A1A1A8"><svg class="i" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Na galeria</span>
+              </sc-if>
+            </div>
+          </a>
+          <button class="ib" type="button" aria-label="Compartilhar {{ t.label }}" onClick="{{ t.share }}"><svg class="i" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="m16 6-4-4-4 4"></path><path d="M12 2v13"></path></svg></button>
+          <button class="ib" type="button" aria-label="Salvar {{ t.label }} na galeria" onClick="{{ t.save }}"><svg class="i" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></button>
+          <button class="ib" type="button" aria-label="Apagar {{ t.label }}" onClick="{{ t.del }}"><svg class="i" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg></button>
+        </div>
+      </sc-for>
+      <sc-if value="{{ noTakes }}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 40px 24px; text-align: center; font-size: 15px; line-height: 1.5; color: #A1A1A8">Nenhuma gravação ainda. Toque em Gravar: cada take fica guardado aqui, neste roteiro.</p>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <div style="padding: 12px 16px 28px">
+    <a href="Gravar.dc.html" style="height: 56px; border-radius: 28px; background: #D92D20; color: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600">
+      <svg class="i" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"></rect><path d="m16 10 6-3v10l-6-3"></path></svg>
+      Gravar
+    </a>
+  </div>
+
+  <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 24px; right: 24px; bottom: 108px; padding: 12px 16px; border-radius: 14px; background: #F5F5F6; color: #0B0B0C; font-size: 14px; font-weight: 500; text-align: center">{{ toast }}</div>
+  </sc-if>
+
+  <sc-if value="{{ hasConfirm }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: flex-end">
+      <div role="dialog" aria-modal="true" aria-label="{{ confirmTitle }}" style="width: 100%; box-sizing: border-box; padding: 24px 20px 32px; border-radius: 24px 24px 0 0; background: #151517; display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700">{{ confirmTitle }}</h2>
+        <p style="margin: 0 0 12px; font-size: 15px; line-height: 1.5; color: #A1A1A8">{{ confirmText }}</p>
+        <div style="display: flex; gap: 10px">
+          <button type="button" onClick="{{ closeConfirm }}" style="flex: 1; height: 50px; border: 0; border-radius: 25px; background: #26262A; color: #F5F5F6; font-size: 15px; font-weight: 600">Cancelar</button>
+          <sc-if value="{{ confirmScript }}" hint-placeholder-val="{{ false }}">
+            <a href="Main.dc.html" style="flex: 1; height: 50px; border-radius: 25px; background: #D92D20; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600">Apagar</a>
+          </sc-if>
+          <sc-if value="{{ confirmTake }}" hint-placeholder-val="{{ false }}">
+            <button type="button" onClick="{{ doDelete }}" style="flex: 1; height: 50px; border: 0; border-radius: 25px; background: #D92D20; color: #FFFFFF; font-size: 15px; font-weight: 600">Apagar</button>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      tab: 'text',
+      title: 'Abertura do canal',
+      body: 'Fala, pessoal! Hoje eu vou te mostrar como eu organizo a minha semana inteira em menos de dez minutos, usando só o celular.\n\nAntes de tudo: eu não uso nenhum aplicativo complicado. É só o calendário e uma lista de tarefas. O segredo não está na ferramenta, está no momento em que você senta para planejar.\n\nTodo domingo à noite, eu separo dez minutos. Primeiro, eu olho o que ficou pendente da semana passada. Se não fiz, ou eu reagendo, ou eu apago sem culpa.\n\nDepois, eu escolho as três coisas mais importantes da semana. Só três. Elas vão para o calendário, com horário marcado, como se fossem reuniões comigo mesmo.\n\nPor último, eu deixo espaço livre. Sempre aparece imprevisto, e se a agenda está cheia, tudo desanda.\n\nSe esse vídeo te ajudou, salva ele para assistir de novo no domingo. E me conta nos comentários: qual é a sua maior dificuldade para organizar a semana?',
+      takes: [
+        { id: 3, label: 'Take 3', when: 'Hoje, 16:40', dur: '1:09', saved: false },
+        { id: 2, label: 'Take 2', when: 'Hoje, 16:31', dur: '0:48', saved: true },
+        { id: 1, label: 'Take 1', when: 'Ontem, 21:12', dur: '1:12', saved: false }
+      ],
+      toast: '',
+      confirm: null
+    };
+  }
+  componentWillUnmount() { clearTimeout(this.toastT); }
+  say(msg) {
+    this.setState({ toast: msg });
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => this.setState({ toast: '' }), 2200);
+  }
+  renderVals() {
+    const s = this.state;
+    const words = (s.body.match(/\S+/g) || []).length;
+    const secs = Math.round(words / 140 * 60);
+    const onText = s.tab === 'text';
+    const target = s.confirm && s.confirm.kind === 'take' ? s.takes.find((t) => t.id === s.confirm.id) : null;
+    return {
+      onText,
+      onTakes: !onText,
+      textTabBg: onText ? '#2C2C30' : 'transparent',
+      textTabFg: onText ? '#F5F5F6' : '#A1A1A8',
+      takesTabBg: onText ? 'transparent' : '#2C2C30',
+      takesTabFg: onText ? '#A1A1A8' : '#F5F5F6',
+      showText: () => this.setState({ tab: 'text' }),
+      showTakes: () => this.setState({ tab: 'takes' }),
+      title: s.title,
+      body: s.body,
+      onTitle: (e) => this.setState({ title: e.target.value }),
+      onBody: (e) => this.setState({ body: e.target.value }),
+      words,
+      estimate: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
+      takeCount: s.takes.length,
+      noTakes: s.takes.length === 0,
+      takes: s.takes.map((t) => ({
+        ...t,
+        share: () => this.say('Abre o menu Compartilhar do Android'),
+        save: () => {
+          this.setState({ takes: this.state.takes.map((x) => x.id === t.id ? { ...x, saved: true } : x) });
+          this.say(t.saved ? 'Este take já está na galeria' : 'Salvo em Galeria › Faah Recorder');
+        },
+        del: () => this.setState({ confirm: { kind: 'take', id: t.id } })
+      })),
+      toast: s.toast,
+      hasToast: !!s.toast,
+      hasConfirm: !!s.confirm,
+      confirmScript: !!s.confirm && s.confirm.kind === 'script',
+      confirmTake: !!s.confirm && s.confirm.kind === 'take',
+      confirmTitle: s.confirm ? (s.confirm.kind === 'script' ? 'Apagar este roteiro?' : 'Apagar o ' + (target ? target.label : 'take') + '?') : '',
+      confirmText: s.confirm ? (s.confirm.kind === 'script' ? 'O texto e todas as gravações dele saem do celular. Takes já salvos na galeria continuam lá.' : 'O vídeo sai deste roteiro e do celular. Se ele já foi salvo na galeria, a cópia de lá continua.') : '',
+      askDeleteScript: () => this.setState({ confirm: { kind: 'script' } }),
+      closeConfirm: () => this.setState({ confirm: null }),
+      doDelete: () => {
+        const id = this.state.confirm && this.state.confirm.id;
+        this.setState({ confirm: null, takes: this.state.takes.filter((t) => t.id !== id) });
+        this.say('Take apagado');
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

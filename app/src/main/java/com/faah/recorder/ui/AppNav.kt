@@ -1,0 +1,78 @@
+package com.faah.recorder.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.faah.recorder.app
+import com.faah.recorder.ui.editor.ScriptEditorScreen
+import com.faah.recorder.ui.list.ScriptListScreen
+import com.faah.recorder.ui.record.RecordScreen
+import com.faah.recorder.ui.review.TakeReviewScreen
+import kotlinx.coroutines.flow.StateFlow
+
+private const val LIST = "list"
+private const val EDITOR = "editor/{scriptId}"
+private const val RECORD = "record/{scriptId}"
+private const val TAKE = "take/{scriptId}/{takeId}?fresh={fresh}"
+
+@Composable
+fun AppNav(sharedText: StateFlow<String?>, onSharedTextConsumed: () -> Unit) {
+    val nav = rememberNavController()
+    val repo = LocalContext.current.app.scripts
+    val incoming by sharedText.collectAsStateWithLifecycle()
+
+    LaunchedEffect(incoming) {
+        val text = incoming ?: return@LaunchedEffect
+        val script = repo.create(body = text)
+        onSharedTextConsumed()
+        nav.navigate("editor/${script.id}")
+    }
+
+    NavHost(navController = nav, startDestination = LIST) {
+        composable(LIST) {
+            ScriptListScreen(
+                onOpenScript = { id -> nav.navigate("editor/$id") },
+                onNewScript = { nav.navigate("editor/${repo.create().id}") },
+            )
+        }
+        composable(EDITOR) { entry ->
+            val scriptId = entry.arguments?.getString("scriptId").orEmpty()
+            ScriptEditorScreen(
+                scriptId = scriptId,
+                onBack = { nav.popBackStack() },
+                onRecord = { nav.navigate("record/$scriptId") },
+                onOpenTake = { takeId -> nav.navigate("take/$scriptId/$takeId?fresh=false") },
+            )
+        }
+        composable(RECORD) { entry ->
+            val scriptId = entry.arguments?.getString("scriptId").orEmpty()
+            RecordScreen(
+                scriptId = scriptId,
+                onBack = { nav.popBackStack() },
+                onTakeSaved = { takeId ->
+                    nav.navigate("take/$scriptId/$takeId?fresh=true") { popUpTo(RECORD) { inclusive = true } }
+                },
+            )
+        }
+        composable(
+            TAKE,
+            arguments = listOf(navArgument("fresh") { type = NavType.BoolType; defaultValue = false }),
+        ) { entry ->
+            val scriptId = entry.arguments?.getString("scriptId").orEmpty()
+            TakeReviewScreen(
+                scriptId = scriptId,
+                takeId = entry.arguments?.getString("takeId").orEmpty(),
+                fresh = entry.arguments?.getBoolean("fresh") ?: false,
+                onBack = { nav.popBackStack() },
+                onRecordAgain = { nav.navigate("record/$scriptId") { popUpTo(TAKE) { inclusive = true } } },
+            )
+        }
+    }
+}
