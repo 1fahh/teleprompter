@@ -54,8 +54,8 @@ fun ScriptListScreen(onOpenScript: (scriptId: String) -> Unit, onNewScript: () -
     val scripts by app.scripts.scripts.collectAsStateWithLifecycle()
     val prompter by app.settings.prompter.collectAsStateWithLifecycle()
 
-    Scaffold(containerColor = Faah.Ink, contentWindowInsets = WindowInsets(0)) { _ ->
-        Box(Modifier.fillMaxSize()) {
+    Scaffold(containerColor = Faah.Ink, contentWindowInsets = WindowInsets(0)) { innerPadding ->
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().statusBarsPadding(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),

@@ -267,8 +267,14 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 mainExecutor.execute {
                     when (result) {
                         is RecResult.Saved -> {
-                            val take = app.scripts.addTake(scriptId, result.file, result.durationMs)
-                            onTakeSaved(take.id)
+                            // addTake throws if the script was deleted while recording; drop the orphaned file instead.
+                            if (app.scripts.get(scriptId) == null) {
+                                result.file.delete()
+                                onBack()
+                            } else {
+                                val take = app.scripts.addTake(scriptId, result.file, result.durationMs)
+                                onTakeSaved(take.id)
+                            }
                         }
                         is RecResult.Failed -> say(result.message)
                         RecResult.Discarded -> Unit

@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,6 +23,7 @@ private const val EDITOR = "editor/{scriptId}"
 private const val RECORD = "record/{scriptId}"
 private const val TAKE = "take/{scriptId}/{takeId}?fresh={fresh}"
 
+@UnstableApi
 @Composable
 fun AppNav(sharedText: StateFlow<String?>, onSharedTextConsumed: () -> Unit) {
     val nav = rememberNavController()

@@ -156,8 +156,8 @@ private fun EditorContent(
         }
     }
 
-    Scaffold(containerColor = Faah.Ink, contentWindowInsets = WindowInsets(0)) { _ ->
-        Box(Modifier.fillMaxSize()) {
+    Scaffold(containerColor = Faah.Ink, contentWindowInsets = WindowInsets(0)) { innerPadding ->
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
                 EditorHeader(onBack = onBack, onDelete = { confirm = Confirm.DeleteScript })
                 SegmentedTabs(tab = tab, takeCount = takes.size, onSelect = { tab = it })

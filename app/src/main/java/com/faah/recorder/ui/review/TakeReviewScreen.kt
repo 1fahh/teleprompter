@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -75,6 +76,7 @@ import kotlinx.coroutines.launch
 
 private const val DEFAULT_ASPECT = 9f / 16f
 
+@UnstableApi
 @Composable
 fun TakeReviewScreen(scriptId: String, takeId: String, fresh: Boolean, onBack: () -> Unit, onRecordAgain: () -> Unit) {
     val app = LocalContext.current.app
@@ -89,20 +91,23 @@ fun TakeReviewScreen(scriptId: String, takeId: String, fresh: Boolean, onBack: (
     // A missing take means "Apagar e regravar" already navigated away, so there is nothing to show.
     val take = current?.takes?.firstOrNull { it.id == takeId }
 
-    Scaffold(containerColor = Faah.Ink, contentWindowInsets = WindowInsets(0)) { _ ->
-        if (current != null && take != null) {
-            ReviewContent(
-                scriptId = scriptId,
-                scriptTitle = current.displayTitle,
-                take = take,
-                fresh = fresh,
-                onBack = onBack,
-                onRecordAgain = onRecordAgain,
-            )
+    Scaffold(containerColor = Faah.Ink, contentWindowInsets = WindowInsets(0)) { innerPadding ->
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
+            if (current != null && take != null) {
+                ReviewContent(
+                    scriptId = scriptId,
+                    scriptTitle = current.displayTitle,
+                    take = take,
+                    fresh = fresh,
+                    onBack = onBack,
+                    onRecordAgain = onRecordAgain,
+                )
+            }
         }
     }
 }
 
+@UnstableApi
 @Composable
 private fun ReviewContent(
     scriptId: String,
