@@ -46,6 +46,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import java.io.File
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import android.media.MediaMetadataRetriever
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -236,6 +246,7 @@ private fun ReviewContent(
                     update = { view -> view.setPlayer(player) },
                     modifier = Modifier.fillMaxSize(),
                 )
+                VideoPoster(file = file, player = player)
                 VideoControls(player = player, fallbackDurationMs = take.durationMs)
                 toast?.let {
                     ToastPill(it.text, Modifier.align(Alignment.TopCenter).padding(start = 16.dp, top = 12.dp, end = 16.dp))
@@ -750,3 +761,41 @@ private fun Modifier.staggerIn(index: Int, enabled: Boolean): Modifier = compose
 /** Same formula as Media3's PlayerView, which already receives rotated sizes. */
 private fun VideoSize.displayAspect(): Float =
     if (width <= 0 || height <= 0) DEFAULT_ASPECT else width * pixelWidthHeightRatio / height
+
+/**
+ * The take's first frame, shown over the video until playback starts or the user seeks. Some
+ * devices report the first frame as rendered while paused yet keep the surface black, so the
+ * poster stays until frames are certainly moving.
+ */
+@UnstableApi
+@Composable
+private fun VideoPoster(file: File, player: ExoPlayer) {
+    val poster by produceState<ImageBitmap?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                MediaMetadataRetriever().use { retriever ->
+                    retriever.setDataSource(file.path)
+                    retriever.getScaledFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 720, 1280)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    var started by remember(player) { mutableStateOf(player.isPlaying || player.currentPosition > 0L) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) started = true
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) started = true
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val image = poster ?: return
+    AnimatedVisibility(visible = !started, enter = fadeIn(Motion.fast()), exit = fadeOut(Motion.fast())) {
+        Image(image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    }
+}
