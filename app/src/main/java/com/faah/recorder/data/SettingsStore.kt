@@ -49,6 +49,7 @@ private fun readPrompter(p: SharedPreferences): PrompterSettings {
         orientation = p.enumOf("p_orientation", d.orientation),
         portraitBox = p.box("p_portraitBox"),
         landscapeBox = p.box("p_landscapeBox"),
+        recordMode = p.enumOf("p_recordMode", d.recordMode),
     )
 }
 
@@ -61,6 +62,7 @@ private fun SharedPreferences.Editor.writePrompter(s: PrompterSettings) {
     putString("p_orientation", s.orientation.name)
     putBox("p_portraitBox", s.portraitBox)
     putBox("p_landscapeBox", s.landscapeBox)
+    putString("p_recordMode", s.recordMode.name)
 }
 
 private fun readCamera(p: SharedPreferences): CameraSettings {

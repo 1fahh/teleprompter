@@ -1,6 +1,7 @@
 package com.faah.recorder.ui.record
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,6 +19,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -56,11 +60,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faah.recorder.camera.RecState
 import com.faah.recorder.camera.isActive
+import com.faah.recorder.data.RecordMode
 import com.faah.recorder.data.formatClock
 import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
@@ -250,6 +257,84 @@ fun NoMicChip(modifier: Modifier = Modifier) {
         )
     }
 }
+
+private val ModeSegmentWidth = 84.dp
+private val ModeSegmentHeight = 36.dp
+
+/** Vídeo | Voz, for the idle screen only. The selected background slides to the other segment on a settle spring. */
+@Composable
+fun RecordModeSwitch(selected: RecordMode, onSelect: (RecordMode) -> Unit, modifier: Modifier = Modifier) {
+    val slide by animateDpAsState(ModeSegmentWidth * selected.ordinal.toFloat(), Motion.settle(), label = "mode-slide")
+    Box(
+        modifier
+            .clip(RoundedCornerShape(21.dp))
+            .background(Pill)
+            .padding(3.dp),
+    ) {
+        Box(
+            Modifier
+                .offset { IntOffset(slide.roundToPx(), 0) }
+                .size(width = ModeSegmentWidth, height = ModeSegmentHeight)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Faah.Text),
+        )
+        Row {
+            RecordMode.entries.forEach { mode ->
+                ModeSegment(mode = mode, selected = mode == selected, onClick = { onSelect(mode) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeSegment(mode: RecordMode, selected: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val labelColor by animateColorAsState(if (selected) Faah.Ink else Color.White, Motion.fast(), label = "mode-label")
+    Box(
+        Modifier
+            .size(width = ModeSegmentWidth, height = ModeSegmentHeight)
+            .pressScale(source)
+            .selectable(selected = selected, interactionSource = source, indication = null, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = "Modo ${mode.label.lowercase()}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(mode.label, style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = labelColor)
+    }
+}
+
+/**
+ * The voice mode's stage. The microphone swells with the live level while recording and sits still otherwise.
+ * The caption explains the mode while idle and fades out once a take starts.
+ */
+@Composable
+fun VoiceVisual(state: RecState) {
+    val level = (state as? RecState.Recording)?.audioLevel ?: 0f
+    // Idle and paused sit at 1.0. A loud take tops out at 1.25, so the circle never reaches the controls.
+    val swell by animateFloatAsState(1f + VOICE_SWELL * level, Motion.settle(), label = "voice-swell")
+    val captionAlpha by animateFloatAsState(if (state is RecState.Idle) 1f else 0f, Motion.fast(), label = "voice-caption")
+    Box(
+        Modifier
+            .size(VoiceCircle)
+            .graphicsLayer {
+                scaleX = swell
+                scaleY = swell
+            }
+            .clip(CircleShape)
+            .background(Faah.Chip),
+        contentAlignment = Alignment.Center,
+    ) {
+        LucideIcon(Ic.Mic, null, tint = Faah.Text, size = 52.dp)
+    }
+    Text(
+        "Só a voz é gravada. A câmera fica desligada.",
+        modifier = Modifier.padding(top = 20.dp).alpha(captionAlpha),
+        style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+        color = Faah.Muted,
+    )
+}
+
+private val VoiceCircle = 132.dp
+private const val VOICE_SWELL = 0.25f
 
 private val ClockStyle = TextStyle(
     fontFamily = Inter,

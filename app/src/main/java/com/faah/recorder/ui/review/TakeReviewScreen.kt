@@ -109,11 +109,11 @@ import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.editor.ConfirmSheet
 import com.faah.recorder.ui.editor.GALLERY_SAVE_FAILED
-import com.faah.recorder.ui.editor.SAVED_TO_GALLERY
 import com.faah.recorder.ui.editor.TOAST_MS
 import com.faah.recorder.ui.editor.ToastMessage
 import com.faah.recorder.ui.editor.ToastPill
 import com.faah.recorder.ui.editor.saveTakeToGallery
+import com.faah.recorder.ui.editor.savedMessage
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
 import com.faah.recorder.ui.theme.Motion
@@ -125,6 +125,8 @@ import kotlinx.coroutines.launch
 private const val DEFAULT_ASPECT = 9f / 16f
 private const val CONTROLS_HIDE_MS = 2_500L
 private const val STAGGER_MS = 40L
+private const val BREATH_SCALE = 1.06f
+private const val BREATH_PAUSE_MS = 600L
 private val TRACK_HEIGHT = 3.dp
 private val UnplayedTrack = Color.White.copy(alpha = 0.3f)
 private val ClockStyle = TextStyle(
@@ -217,7 +219,7 @@ private fun ReviewContent(
         scope.launch {
             val saved = saveTakeToGallery(context, app.scripts, scriptId, scriptTitle, take)
             saving = false
-            toast = ToastMessage(if (saved) SAVED_TO_GALLERY else GALLERY_SAVE_FAILED)
+            toast = ToastMessage(if (saved) savedMessage(take) else GALLERY_SAVE_FAILED)
         }
     }
 
@@ -232,22 +234,26 @@ private fun ReviewContent(
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.aspectRatio(aspect).clip(RoundedCornerShape(20.dp)).background(Faah.SurfaceHigh)) {
-                AndroidView(
-                    factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            setUseController(false)
-                            setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                            setShowNextButton(false)
-                            setShowPreviousButton(false)
-                            setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                            setPlayer(player)
-                        }
-                    },
-                    update = { view -> view.setPlayer(player) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                VideoPoster(file = file, player = player)
-                VideoControls(player = player, fallbackDurationMs = take.durationMs)
+                if (take.isAudio) {
+                    AudioCard(player = player, label = take.label)
+                } else {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                setUseController(false)
+                                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                                setShowNextButton(false)
+                                setShowPreviousButton(false)
+                                setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                                setPlayer(player)
+                            }
+                        },
+                        update = { view -> view.setPlayer(player) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    VideoPoster(file = file, player = player)
+                }
+                VideoControls(player = player, fallbackDurationMs = take.durationMs, alwaysVisible = take.isAudio)
                 toast?.let {
                     ToastPill(it.text, Modifier.align(Alignment.TopCenter).padding(start = 16.dp, top = 12.dp, end = 16.dp))
                 }
@@ -256,6 +262,7 @@ private fun ReviewContent(
         ReviewActions(
             saved = take.isInGallery,
             saving = saving,
+            audio = take.isAudio,
             entering = fresh,
             onShare = { VideoExport.share(context, file) },
             onSave = ::save,
@@ -267,7 +274,11 @@ private fun ReviewContent(
     if (confirmRedo) {
         ConfirmSheet(
             title = "Apagar este take e regravar?",
-            text = "O vídeo sai do celular e a câmera abre de novo, com o texto no começo.",
+            text = if (take.isAudio) {
+                "A gravação sai do celular e a tela abre de novo, com o texto no começo."
+            } else {
+                "O vídeo sai do celular e a câmera abre de novo, com o texto no começo."
+            },
             confirmLabel = "Apagar e regravar",
             onConfirm = {
                 player.stop()
@@ -280,13 +291,66 @@ private fun ReviewContent(
 }
 
 /**
+ * A voice take has no picture, so the card shows the microphone instead. It breathes while the take plays
+ * and holds still when paused or ended.
+ */
+@Composable
+private fun AudioCard(player: ExoPlayer, label: String) {
+    var playing by remember(player) { mutableStateOf(player.isPlaying) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val breath = remember { Animatable(1f) }
+    LaunchedEffect(playing) {
+        if (playing) {
+            while (true) {
+                breath.animateTo(BREATH_SCALE, Motion.settle<Float>())
+                breath.animateTo(1f, Motion.settle<Float>())
+                delay(BREATH_PAUSE_MS)
+            }
+        } else {
+            breath.animateTo(1f, Motion.settle<Float>())
+        }
+    }
+    // The microphone sits in the upper part of the card, clear of the transport drawn over the middle.
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier
+                .size(132.dp)
+                .graphicsLayer {
+                    scaleX = breath.value
+                    scaleY = breath.value
+                }
+                .clip(CircleShape)
+                .background(Faah.Chip),
+            contentAlignment = Alignment.Center,
+        ) {
+            LucideIcon(Ic.Mic, null, size = 56.dp, tint = Faah.Text)
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(label, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, fontWeight = FontWeight.SemiBold), color = Faah.Text)
+        Spacer(Modifier.weight(6f))
+    }
+}
+
+/**
  * Transport drawn over the picture: centre play, pause or replay, -5 s and +15 s, and a scrubber.
  * Controls are visible while paused or ended. While playing they hide 2.5 s after the last touch,
- * and never during a drag.
+ * and never during a drag. A voice take has nothing to look at, so its controls stay up ([alwaysVisible]).
  */
 @UnstableApi
 @Composable
-private fun BoxScope.VideoControls(player: ExoPlayer, fallbackDurationMs: Long) {
+private fun BoxScope.VideoControls(player: ExoPlayer, fallbackDurationMs: Long, alwaysVisible: Boolean) {
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var ended by remember(player) { mutableStateOf(false) }
     var playerDurationMs by remember(player) { mutableLongStateOf(0L) }
@@ -325,7 +389,7 @@ private fun BoxScope.VideoControls(player: ExoPlayer, fallbackDurationMs: Long) 
     }
 
     LaunchedEffect(isPlaying, controlsVisible, interactions, scrubbing) {
-        if (isPlaying && controlsVisible && !scrubbing) {
+        if (isPlaying && controlsVisible && !scrubbing && !alwaysVisible) {
             delay(CONTROLS_HIDE_MS)
             controlsVisible = false
         }
@@ -393,15 +457,17 @@ private fun BoxScope.VideoControls(player: ExoPlayer, fallbackDurationMs: Long) 
 
     // Catches taps on the picture. Every control below consumes its own events, so a tap on a button
     // or on the track never also reaches this one.
-    Box(
-        Modifier.matchParentSize().clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-        ) {
-            controlsVisible = !controlsVisible
-            interactions++
-        },
-    )
+    if (!alwaysVisible) {
+        Box(
+            Modifier.matchParentSize().clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                controlsVisible = !controlsVisible
+                interactions++
+            },
+        )
+    }
 
     Row(
         Modifier.align(Alignment.Center),
@@ -628,6 +694,7 @@ private fun ReviewHeader(title: String, subtitle: String, onBack: () -> Unit) {
 private fun ReviewActions(
     saved: Boolean,
     saving: Boolean,
+    audio: Boolean,
     entering: Boolean,
     onShare: () -> Unit,
     onSave: () -> Unit,
@@ -671,7 +738,7 @@ private fun ReviewActions(
                 border = BorderStroke(1.dp, Faah.ChipActive),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                SaveLabel(saved = saved, style = labelStyle)
+                SaveLabel(saved = saved, audio = audio, style = labelStyle)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -706,7 +773,8 @@ private fun ReviewActions(
  * rather than from nothing, so it reads as a stamp landing.
  */
 @Composable
-private fun SaveLabel(saved: Boolean, style: TextStyle) {
+private fun SaveLabel(saved: Boolean, audio: Boolean, style: TextStyle) {
+    val place = if (audio) "no celular" else "na galeria"
     val checkScale = animateFloatAsState(
         targetValue = if (saved) 1f else 0.8f,
         animationSpec = Motion.fast<Float>(),
@@ -735,7 +803,7 @@ private fun SaveLabel(saved: Boolean, style: TextStyle) {
                 LucideIcon(Ic.Download, null, size = 18.dp)
             }
             Spacer(Modifier.width(6.dp))
-            Text(if (isSaved) "Salvo na galeria" else "Salvar na galeria", style = style, maxLines = 1)
+            Text(if (isSaved) "Salvo $place" else "Salvar $place", style = style, maxLines = 1)
         }
     }
 }

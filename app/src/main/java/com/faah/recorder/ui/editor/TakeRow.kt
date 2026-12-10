@@ -109,7 +109,7 @@ internal fun TakeRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TakeThumbnail(file)
+                if (take.isAudio) AudioTile() else TakeThumbnail(file)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(take.label, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, fontWeight = FontWeight.SemiBold), color = Faah.Text)
                     Text(
@@ -200,6 +200,17 @@ private fun TakeThumbnail(file: File) {
     ) {
         frame?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         PlayBadge()
+    }
+}
+
+// Same slot as a video frame, so a voice take lines up with the videos around it. Audio has no frame to decode.
+@Composable
+private fun AudioTile() {
+    Box(
+        Modifier.size(width = 54.dp, height = 72.dp).clip(RoundedCornerShape(10.dp)).background(Faah.Chip),
+        contentAlignment = Alignment.Center,
+    ) {
+        LucideIcon(Ic.Mic, null, size = 24.dp, tint = Faah.Text)
     }
 }
 

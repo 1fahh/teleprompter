@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -96,15 +97,19 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.faah.recorder.app
+import com.faah.recorder.camera.AudioEngine
 import com.faah.recorder.camera.CameraCapabilities
 import com.faah.recorder.camera.CameraEngine
 import com.faah.recorder.camera.RecResult
 import com.faah.recorder.camera.RecState
+import com.faah.recorder.camera.TakeRecorder
 import com.faah.recorder.camera.isActive
 import com.faah.recorder.camera.resolve
 import com.faah.recorder.data.BoxFrac
 import com.faah.recorder.data.PrompterSettings
+import com.faah.recorder.data.RecordMode
 import com.faah.recorder.data.RecordOrientation
+import com.faah.recorder.data.TakeKind
 import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
@@ -135,11 +140,20 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
     val cameraSettings by app.settings.camera.collectAsStateWithLifecycle()
     val body = script?.body.orEmpty()
 
-    val engine = remember { CameraEngine(context) }
-    DisposableEffect(engine) { onDispose { engine.close() } }
-    val recState = engine.state.collectAsStateWithLifecycle().value
-    val caps by engine.capabilities.collectAsStateWithLifecycle()
-    val effectsAvailable by engine.effectsAvailable.collectAsStateWithLifecycle()
+    // Both engines live for the whole screen. The mode only picks which one the controls drive.
+    val cameraEngine = remember { CameraEngine(context) }
+    val audioEngine = remember { AudioEngine(context) }
+    DisposableEffect(cameraEngine, audioEngine) {
+        onDispose {
+            cameraEngine.close()
+            audioEngine.close()
+        }
+    }
+    val voice = prompter.recordMode == RecordMode.VOICE
+    val recorder: TakeRecorder = if (voice) audioEngine else cameraEngine
+    val recState = recorder.state.collectAsStateWithLifecycle().value
+    val caps by cameraEngine.capabilities.collectAsStateWithLifecycle()
+    val effectsAvailable by cameraEngine.effectsAvailable.collectAsStateWithLifecycle()
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -161,6 +175,8 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         hasCamera = context.hasPermission(Manifest.permission.CAMERA)
         hasMic = context.hasPermission(Manifest.permission.RECORD_AUDIO)
     }
+    // A video take ends when the camera loses its lifecycle. A voice take gets the same ending, since the mic goes silent in the background.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { audioEngine.stop() }
 
     var note by remember { mutableStateOf<Note?>(null) }
     val say: (String) -> Unit = { note = Note(it) }
@@ -170,20 +186,25 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
             note = null
         }
     }
-    LaunchedEffect(engine) { engine.messages.collect { say(it) } }
+    LaunchedEffect(cameraEngine) { cameraEngine.messages.collect { say(it) } }
 
     val rotation = rememberDisplayRotation()
     val currentRotation by rememberUpdatedState(rotation)
-    LaunchedEffect(hasCamera) { if (hasCamera) engine.loadCapabilities() }
+    LaunchedEffect(hasCamera) { if (hasCamera) cameraEngine.loadCapabilities() }
     val resolved = remember(cameraSettings, caps) { caps?.let { cameraSettings.resolve(it) } }
-    LaunchedEffect(resolved?.bind, caps, hasCamera) {
+    // Voice mode turns the camera off. Video mode binds it again when the screen comes back to it.
+    LaunchedEffect(voice, resolved?.bind, caps, hasCamera) {
+        if (voice) {
+            cameraEngine.unbind()
+            return@LaunchedEffect
+        }
         val target = resolved ?: return@LaunchedEffect
-        if (hasCamera && !engine.state.value.isActive) {
-            engine.bind(lifecycleOwner, previewView.surfaceProvider, target.bind, currentRotation)
+        if (hasCamera && !cameraEngine.state.value.isActive) {
+            cameraEngine.bind(lifecycleOwner, previewView.surfaceProvider, target.bind, currentRotation)
         }
     }
-    LaunchedEffect(resolved?.live) { resolved?.live?.let(engine::applyLive) }
-    LaunchedEffect(rotation) { engine.setRotation(rotation) }
+    LaunchedEffect(resolved?.live) { resolved?.live?.let(cameraEngine::applyLive) }
+    LaunchedEffect(rotation) { cameraEngine.setRotation(rotation) }
 
     val mirror = landscape && rotation == Surface.ROTATION_270
     val dockAtStart = mirror
@@ -263,11 +284,11 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         }
     }
     val discard: () -> Unit = {
-        val current = engine.state.value
+        val current = recorder.state.value
         if (current !is RecState.Finalizing) {
             if (current is RecState.Idle) say("Texto de volta ao começo") else {
                 if (current.isActive) haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                engine.discard()
+                recorder.discard()
                 say("Take descartado. Texto de volta ao começo.")
             }
             autoScroll = false
@@ -275,10 +296,11 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         }
     }
     val record: () -> Unit = {
-        if (engine.state.value is RecState.Idle) {
+        if (recorder.state.value is RecState.Idle) {
             editMode = false
-            engine.startRecording(
-                app.scripts.newTakeFile(scriptId),
+            val kind = if (voice) TakeKind.AUDIO else TakeKind.VIDEO
+            recorder.startRecording(
+                app.scripts.newTakeFile(scriptId, kind),
                 prompter.countdownSec,
                 withAudio = hasMic,
             ) { result ->
@@ -290,7 +312,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                                 result.file.delete()
                                 onBack()
                             } else {
-                                val take = app.scripts.addTake(scriptId, result.file, result.durationMs)
+                                val take = app.scripts.addTake(scriptId, result.file, result.durationMs, kind)
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onTakeSaved(take.id)
                             }
@@ -303,14 +325,14 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         }
     }
     val requestLeave: () -> Unit = {
-        when (engine.state.value) {
+        when (recorder.state.value) {
             is RecState.Recording, is RecState.Paused -> confirmLeave = true
             is RecState.Finalizing -> Unit
             else -> onBack()
         }
     }
     BackHandler(enabled = recState.isActive || recState is RecState.Finalizing) {
-        if (engine.state.value.isActive) confirmLeave = true
+        if (recorder.state.value.isActive) confirmLeave = true
     }
 
     val stored = if (landscape) prompter.landscapeBox else prompter.portraitBox
@@ -340,29 +362,93 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         app.settings.updatePrompter { if (landscape) it.copy(landscapeBox = frac) else it.copy(portraitBox = frac) }
     }
 
+    val micMissing = voice && !hasMic
+    val cameraMissing = !voice && !hasCamera
+    val openAppSettings: () -> Unit = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+        )
+    }
+
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(if (voice) Faah.Ink else Color.Black)
             .onSizeChanged { screenPx = it },
     ) {
-        if (!hasCamera) {
-            CameraRequired(
+        // The status slot is shared by the timer, the no-mic note and the mode switch, so it is set up before the branch.
+        val gap = with(density) { 6.dp.roundToPx() }
+        val statusModifier = if (landscape) {
+            Modifier
+                .align(if (dockAtStart) Alignment.TopStart else Alignment.TopEnd)
+                .offset {
+                    val x = if (dockAtStart) dockSize.width + gap else -(dockSize.width + gap)
+                    IntOffset(x, 14.dp.roundToPx())
+                }
+        } else {
+            Modifier
+                .align(Alignment.BottomCenter)
+                .offset { IntOffset(0, -(dockSize.height + gap)) }
+        }
+        // The pills rise from the dock side while they fade. The timer keeps its last state so it fades with its final clock.
+        val pillGap = with(density) { 8.dp.roundToPx() }
+        val pillSlide = if (landscape) -pillGap else pillGap
+        val pillEnter = fadeIn(Motion.fast()) + slideInVertically(Motion.fast()) { pillSlide }
+        val pillExit = fadeOut(Motion.fast()) + slideOutVertically(Motion.fast()) { pillSlide }
+        var activeState by remember { mutableStateOf<RecState>(RecState.Idle) }
+        if (recState.isActive) activeState = recState
+
+        if (micMissing) {
+            PermissionRequired(
+                icon = Ic.Mic,
+                title = "Precisamos do microfone",
+                body = "O modo voz grava só o áudio, pelo microfone. Permita o acesso ao microfone nas configurações do aparelho.",
                 onBack = onBack,
-                onOpenSettings = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                    )
-                },
+                onOpenSettings = openAppSettings,
+            )
+        } else if (cameraMissing) {
+            PermissionRequired(
+                icon = Ic.Camera,
+                title = "Precisamos da câmera",
+                body = "O Faah grava você com a câmera frontal e mostra o texto na tela. Permita o acesso à câmera nas configurações do aparelho.",
+                onBack = onBack,
+                onOpenSettings = openAppSettings,
             )
         } else {
-            AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-            CameraOverlays(
-                settings = cameraSettings,
-                previewAspect = if (screenPx.height > 0) screen.width / screen.height else 9f / 16f,
-                modifier = Modifier.fillMaxSize(),
-            )
-            FocusLayer(previewView = previewView, engine = engine, modifier = Modifier.fillMaxSize())
+            if (voice) {
+                // The strip between the prompter controls and the dock, centered under the controls.
+                val controlsAt = controlsOffset(
+                    liveBox ?: boxRect,
+                    screen,
+                    controlsSize,
+                    dockSize,
+                    landscape,
+                    dockAtStart,
+                    with(density) { 8.dp.toPx() },
+                )
+                val stageTop = controlsAt.y + controlsSize.height
+                val stageBottom = if (landscape) screen.height.roundToInt() else screen.height.roundToInt() - dockSize.height
+                Column(
+                    Modifier
+                        .offset { IntOffset(controlsAt.x, stageTop) }
+                        .size(
+                            width = with(density) { controlsSize.width.toDp() },
+                            height = with(density) { (stageBottom - stageTop).coerceAtLeast(0).toDp() },
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    VoiceVisual(state = recState)
+                }
+            } else {
+                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                CameraOverlays(
+                    settings = cameraSettings,
+                    previewAspect = if (screenPx.height > 0) screen.width / screen.height else 9f / 16f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                FocusLayer(previewView = previewView, engine = cameraEngine, modifier = Modifier.fillMaxSize())
+            }
 
             if (screenPx.width > 0) {
                 TeleprompterBox(
@@ -422,36 +508,8 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 )
             }
 
-            val gap = with(density) { 6.dp.roundToPx() }
-            val statusModifier = if (landscape) {
-                Modifier
-                    .align(if (dockAtStart) Alignment.TopStart else Alignment.TopEnd)
-                    .offset {
-                        val x = if (dockAtStart) dockSize.width + gap else -(dockSize.width + gap)
-                        IntOffset(x, 14.dp.roundToPx())
-                    }
-            } else {
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset { IntOffset(0, -(dockSize.height + gap)) }
-            }
-            // The pills rise from the dock side while they fade. The timer keeps its last state so it fades with its final clock.
-            val pillGap = with(density) { 8.dp.roundToPx() }
-            val pillSlide = if (landscape) -pillGap else pillGap
-            val pillEnter = fadeIn(Motion.fast()) + slideInVertically(Motion.fast()) { pillSlide }
-            val pillExit = fadeOut(Motion.fast()) + slideOutVertically(Motion.fast()) { pillSlide }
-            var activeState by remember { mutableStateOf<RecState>(RecState.Idle) }
-            if (recState.isActive) activeState = recState
             AnimatedVisibility(visible = recState.isActive, modifier = statusModifier, enter = pillEnter, exit = pillExit) {
                 RecTimer(state = activeState)
-            }
-            AnimatedVisibility(
-                visible = !recState.isActive && !hasMic,
-                modifier = statusModifier,
-                enter = pillEnter,
-                exit = pillExit,
-            ) {
-                NoMicChip()
             }
 
             RecordDock(
@@ -461,8 +519,8 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 onBack = requestLeave,
                 onDiscard = discard,
                 onRecord = record,
-                onStop = { engine.stop() },
-                onTogglePause = { engine.togglePause() },
+                onStop = { recorder.stop() },
+                onTogglePause = { recorder.togglePause() },
                 onOpenSettings = { sheetOpen = true },
                 modifier = Modifier.onSizeChanged { dockSize = it },
             )
@@ -503,6 +561,26 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
             countdown?.let { countdownDigit = it.remaining }
             AnimatedVisibility(visible = countdown != null, enter = fadeIn(Motion.base()), exit = fadeOut(Motion.fast())) {
                 CountdownOverlay(remaining = countdownDigit)
+            }
+        }
+
+        // Idle only. The mode switch and the no-mic note stack in the timer's slot. A permission panel has no dock,
+        // so the stack moves to the bottom edge and the switch stays reachable.
+        Column(
+            if (micMissing || cameraMissing) Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp) else statusModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AnimatedVisibility(visible = !recState.isActive && !hasMic && !voice, enter = pillEnter, exit = pillExit) {
+                NoMicChip()
+            }
+            AnimatedVisibility(visible = recState is RecState.Idle, enter = pillEnter, exit = pillExit) {
+                RecordModeSwitch(
+                    selected = prompter.recordMode,
+                    onSelect = { mode ->
+                        if (recorder.state.value is RecState.Idle) app.settings.updatePrompter { it.copy(recordMode = mode) }
+                    },
+                )
             }
         }
 
@@ -556,7 +634,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = {
                         confirmLeave = false
-                        engine.stop()
+                        recorder.stop()
                     }) {
                         Text("Salvar", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.Text)
                     }
@@ -689,24 +767,30 @@ private fun CountdownOverlay(remaining: Int) {
 }
 
 @Composable
-private fun CameraRequired(onBack: () -> Unit, onOpenSettings: () -> Unit) {
+private fun PermissionRequired(
+    @DrawableRes icon: Int,
+    title: String,
+    body: String,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     Box(Modifier.fillMaxSize().padding(24.dp)) {
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            LucideIcon(Ic.Camera, null, tint = Faah.Muted, size = 40.dp)
+            LucideIcon(icon, null, tint = Faah.Muted, size = 40.dp)
             Spacer(Modifier.height(16.dp))
             Text(
-                "Precisamos da câmera",
+                title,
                 style = TextStyle(fontFamily = Inter, fontSize = 22.sp, fontWeight = FontWeight.Bold),
                 color = Faah.Text,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "O Faah grava você com a câmera frontal e mostra o texto na tela. Permita o acesso à câmera nas configurações do aparelho.",
+                body,
                 style = TextStyle(fontFamily = Inter, fontSize = 15.sp),
                 color = Faah.Muted,
                 textAlign = TextAlign.Center,

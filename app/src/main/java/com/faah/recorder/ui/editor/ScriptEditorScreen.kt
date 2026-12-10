@@ -182,7 +182,7 @@ private fun EditorContent(
                 scope.launch {
                     val saved = saveTakeToGallery(context, app.scripts, scriptId, script.displayTitle, take)
                     saving = false
-                    toast = ToastMessage(if (saved) SAVED_TO_GALLERY else GALLERY_SAVE_FAILED)
+                    toast = ToastMessage(if (saved) savedMessage(take) else GALLERY_SAVE_FAILED)
                 }
             }
         }
@@ -194,12 +194,13 @@ private fun EditorContent(
         scope.launch {
             var saved = 0
             var failed = 0
-            chosen.filterNot { it.isInGallery }.forEach { take ->
+            val pending = chosen.filterNot { it.isInGallery }
+            pending.forEach { take ->
                 if (saveTakeToGallery(context, app.scripts, scriptId, script.displayTitle, take)) saved++ else failed++
             }
             saving = false
             selected = emptySet()
-            toast = ToastMessage(galleryResult(saved, failed))
+            toast = ToastMessage(galleryResult(saved, failed, anyAudio = pending.any { it.isAudio }))
         }
     }
 
