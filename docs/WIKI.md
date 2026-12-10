@@ -123,6 +123,31 @@ O preview é sempre espelhado, como um espelho. A opção "Espelhar o vídeo gra
 
 Em "Deitado", a caixa de texto fica do lado da câmera e o dock vai para o lado oposto. Os dois sentidos de paisagem funcionam. O botão Gravar fica sempre junto à borda da tela, e a folha de ajustes abre como painel lateral para não cobrir o texto.
 
+## Movimento e transições
+
+Todo movimento do app sai de um arquivo só, `ui/theme/Motion.kt`. As regras vêm das skills de animação do Emil Kowalski (escritas para web) e das diretrizes de movimento da Apple, traduzidas para Compose.
+
+| Regra | Como aparece no app |
+|---|---|
+| Resposta no toque, não no soltar | Botões, cards e linhas encolhem para 97% no instante em que o dedo encosta (`Modifier.pressScale`) |
+| Entrar e sair com ease-out forte, nunca ease-in | `Motion.EaseOut` = cubic-bezier(0.23, 1, 0.32, 1) |
+| Movimento de interface abaixo de 300 ms | Toque 120 ms, chips e avisos 180 ms, barras e trocas de conteúdo 240 ms, telas 300 ms |
+| Mola sem quique para o que se toca | `Motion.settle()`: amortecimento 1.0. Usada no botão de gravar que vira quadrado e no controle da linha do tempo do vídeo |
+| Mesmo caminho na ida e na volta | Uma tela que entra pela direita sai pela direita. O gesto de voltar do Android mostra a tela anterior enquanto você arrasta, e dá para desistir no meio |
+| Nada surge do zero | Marcas de seleção e ícones entram de 80% com fade, nunca de escala 0 |
+| Sem animação no que se repete muito | Os botões de ppm e letra só respondem ao toque. Digitar não anima nada |
+| Vibração só no que importa | Ao começar a gravar, ao salvar um take, ao descartar com o X e ao segurar para selecionar |
+
+```mermaid
+flowchart LR
+    M[Motion.kt<br/>curvas, durações, molas] --> N[AppNav<br/>transições de tela]
+    M --> L[Lista e Gravações<br/>seleção, itens que se movem]
+    M --> R[Gravar<br/>botão, contagem, avisos]
+    M --> P[Player<br/>controles e linha do tempo]
+```
+
+O Android tem a opção "Remover animações" nas configurações de acessibilidade. O Compose a respeita sozinho, então quem desliga animações vê tudo instantâneo.
+
 ## Como o app foi construído
 
 O trabalho foi dividido para vários agentes em paralelo sem que um pisasse no código do outro.
@@ -186,6 +211,8 @@ O emulador não tem o hardware real. Estes pontos dependem do aparelho.
 | Lista de roteiros | Busca sem acento, segurar para selecionar vários, e Renomear, Copiar e Apagar numa barra embaixo | Padrão que o Android já ensina. A busca ignora acento e maiúsculas, então "camera" acha "Câmera". Copiar duplica o texto sem as gravações |
 | Ajustes na tela inicial | Engrenagem no topo da lista abre as mesmas abas Teleprompter e Câmera da gravação | Um só componente de ajustes nos dois lugares. Fora da gravação a câmera só é consultada, não ligada |
 | Compartilhar texto | MainActivity em `singleTop` | Sem isso, um segundo texto compartilhado com o app já aberto era descartado pelo Android |
+| Gravações | Segurar um take seleciona. Renomear, Compartilhar, Baixar e Apagar valem para vários | O mesmo padrão da lista de roteiros. Um take pode ter nome próprio, que também vira o nome do arquivo na galeria |
+| Player | Controles próprios em Compose sobre o vídeo, sem o menu de engrenagem do Media3 | O menu padrão saía cortado e com outra fonte. A linha do tempo segue o dedo, e a imagem do primeiro quadro aparece até o vídeo começar |
 | Controles do texto | Play, velocidade e letra logo abaixo da caixa | Pedido do usuário. Ficam junto do texto que controlam. O dock embaixo ficou só com os controles de gravação |
 | Espelho | Preview sempre espelhado, arquivo opcional | Você se vê como num espelho, e o vídeo sai como os outros te veem |
 | Ajustes | Uma folha com abas Teleprompter e Câmera | O dock já tem 8 controles. Mais um botão não cabe em 390dp |
