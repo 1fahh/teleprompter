@@ -110,11 +110,13 @@ fun SettingsSheet(
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Teleprompter") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Câmera") })
             }
+            val teleprompterScroll = rememberScrollState()
+            val cameraScroll = rememberScrollState()
             Column(
                 Modifier
                     .fillMaxWidth()
                     .then(if (fillHeight) Modifier.weight(1f) else Modifier)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(if (tab == 0) teleprompterScroll else cameraScroll)
                     .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {

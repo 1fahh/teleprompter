@@ -173,18 +173,29 @@ fun BoxScope.RecordDock(
         contentAlignment = Alignment.Center,
     ) {
         if (landscape) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            val tools: @Composable () -> Unit = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) { rowA() }
+            }
+            val record: @Composable () -> Unit = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) { rowB() }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (dockAtStart) {
+                    record()
+                    tools()
+                } else {
+                    tools()
+                    record()
+                }
             }
         } else {
             Column(
