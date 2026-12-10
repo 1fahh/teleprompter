@@ -16,6 +16,7 @@ Baixe o `faah-recorder-<versão>.apk` em [Releases](https://github.com/1fahh/tel
 - Caixa de texto que você move e redimensiona, com uma linha vermelha de leitura colada na câmera.
 - Rolagem automática por palavras por minuto, ou com o dedo.
 - Gravar, pausar, descartar com o X e voltar o texto ao começo.
+- Modo só voz: grava só o áudio, com a câmera desligada e o mesmo teleprompter.
 - Filtros de cor na GPU e controles de câmera: exposição, balanço de branco, ISO e obturador manuais, resolução, fps, estabilização e HDR.
 - Takes com nome próprio, player próprio e ações em lote: compartilhar, salvar na galeria e apagar.
 
@@ -43,6 +44,7 @@ Os testes rodam num emulador Android 15 com câmera frontal emulada:
 ./verify/smoke.sh     # grava, pausa, para e confere o vídeo
 ./verify/list.sh      # lista de roteiros
 ./verify/takes.sh     # gravações e player
+./verify/voice.sh     # modo só voz
 ```
 
 ## Créditos e licença

@@ -217,6 +217,7 @@ Tudo em `verify/` roda contra um emulador Android 15 sem janela, com câmera fro
 | `mirror.sh` | O preview é espelhado e o arquivo segue a opção |
 | `list.sh` | Busca sem acento, seleção, copiar, renomear e apagar roteiros, e a tela de Ajustes |
 | `takes.sh` | Grava 3 takes e testa seleção, salvar na galeria, renomear, compartilhar vários, apagar e o player |
+| `voice.sh` | Modo voz: câmera desligada, grava com pausa, confere o `.m4a` só com áudio, salva em Gravações e volta ao vídeo |
 | `ui.py` | Toca em botões pelo nome acessível, sem depender de coordenadas |
 
 O APK de release (com R8, 6,2 MB) passou no `smoke.sh`, e o filtro P&B funcionou nele.

@@ -122,7 +122,7 @@ internal fun TakeRow(
                     if (take.isInGallery) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             LucideIcon(Ic.Check, null, size = 13.dp, tint = Faah.Muted)
-                            Text("Na galeria", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Medium), color = Faah.Muted)
+                            Text(if (take.isAudio) "No celular" else "Na galeria", style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.Medium), color = Faah.Muted)
                         }
                     }
                 }

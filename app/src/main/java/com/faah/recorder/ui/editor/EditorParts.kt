@@ -74,9 +74,9 @@ import kotlinx.coroutines.launch
 
 internal const val TOAST_MS = 2200L
 internal const val SAVED_TO_GALLERY = "Salvo em Galeria › Faah Recorder"
-internal const val ALREADY_IN_GALLERY = "Este take já está na galeria"
-internal const val ALREADY_IN_GALLERY_ALL = "Já estavam na galeria"
-internal const val GALLERY_SAVE_FAILED = "Não foi possível salvar na galeria."
+internal const val ALREADY_IN_GALLERY = "Este take já foi salvo"
+internal const val ALREADY_IN_GALLERY_ALL = "Já estavam salvos"
+internal const val GALLERY_SAVE_FAILED = "Não foi possível salvar."
 
 /** Where a saved take lands. Voice takes go to the audio collection, which has its own folder names. */
 internal fun savedMessage(take: Take): String = when {
