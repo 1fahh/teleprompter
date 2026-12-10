@@ -1,5 +1,7 @@
 package com.faah.recorder.ui.record
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,7 @@ import com.faah.recorder.data.CameraSettings
 import com.faah.recorder.data.ManualExposure
 import com.faah.recorder.data.WhiteBalance
 import com.faah.recorder.ui.theme.Faah
+import com.faah.recorder.ui.theme.Motion
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -155,10 +159,14 @@ private fun FilterSection(
 private fun LookSwatch(look: Look, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val base = look.swatchColor()
     val shade = Color(base.red * 0.4f, base.green * 0.4f, base.blue * 0.4f)
+    // The ring is always drawn and only its color changes, so selecting one fades its ring rather than popping it in.
+    val ring by animateColorAsState(if (selected) Faah.Text else Color.Transparent, Motion.fast())
+    val labelColor by animateColorAsState(if (selected) Faah.Text else Faah.Muted, Motion.fast())
+    val swatchAlpha by animateFloatAsState(if (enabled) 1f else DisabledAlpha, Motion.fast())
     Column(
         Modifier
             .width(64.dp)
-            .alpha(if (enabled) 1f else DisabledAlpha)
+            .alpha(swatchAlpha)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -166,7 +174,7 @@ private fun LookSwatch(look: Look, selected: Boolean, enabled: Boolean, onClick:
         Box(
             Modifier
                 .size(64.dp)
-                .then(if (selected) Modifier.border(2.dp, Faah.Text, CircleShape) else Modifier),
+                .border(2.dp, ring, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -180,7 +188,7 @@ private fun LookSwatch(look: Look, selected: Boolean, enabled: Boolean, onClick:
             look.label,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) Faah.Text else Faah.Muted,
+            color = labelColor,
             maxLines = 1,
         )
     }
@@ -399,6 +407,9 @@ private fun SwitchRow(
 
 @Composable
 private fun OptionChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (selected) Faah.Text else Faah.Chip, Motion.fast())
+    val labelColor by animateColorAsState(if (selected) Faah.Ink else Faah.Text, Motion.fast())
+    val chipAlpha by animateFloatAsState(if (enabled) 1f else DisabledAlpha, Motion.fast())
     Box(
         Modifier
             .minimumInteractiveComponentSize()
@@ -408,9 +419,9 @@ private fun OptionChip(label: String, selected: Boolean, enabled: Boolean = true
         Box(
             Modifier
                 .height(40.dp)
-                .alpha(if (enabled) 1f else DisabledAlpha)
+                .alpha(chipAlpha)
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (selected) Faah.Text else Faah.Chip)
+                .background(fill)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -418,7 +429,7 @@ private fun OptionChip(label: String, selected: Boolean, enabled: Boolean = true
                 label,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (selected) Faah.Ink else Faah.Text,
+                color = labelColor,
             )
         }
     }

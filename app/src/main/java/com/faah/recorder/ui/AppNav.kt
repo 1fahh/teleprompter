@@ -1,5 +1,13 @@
 package com.faah.recorder.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +25,7 @@ import com.faah.recorder.ui.list.ScriptListScreen
 import com.faah.recorder.ui.record.RecordScreen
 import com.faah.recorder.ui.review.TakeReviewScreen
 import com.faah.recorder.ui.settings.SettingsScreen
+import com.faah.recorder.ui.theme.Motion
 import kotlinx.coroutines.flow.StateFlow
 
 private const val LIST = "list"
@@ -24,6 +33,16 @@ private const val EDITOR = "editor/{scriptId}"
 private const val RECORD = "record/{scriptId}"
 private const val TAKE = "take/{scriptId}/{takeId}?fresh={fresh}"
 private const val SETTINGS = "settings"
+
+// Push and pop mirror each other: a screen that comes in from the right leaves to the right on pop.
+private val PushIn: EnterTransition = slideInHorizontally(Motion.screen()) { it / 4 } + fadeIn(Motion.screen())
+private val PushOut: ExitTransition = slideOutHorizontally(Motion.screen()) { -it / 10 } + fadeOut(Motion.screen())
+private val PopIn: EnterTransition = slideInHorizontally(Motion.screen()) { -it / 10 } + fadeIn(Motion.screen())
+private val PopOut: ExitTransition = slideOutHorizontally(Motion.screen()) { it / 4 } + fadeOut(Motion.screen())
+
+// The camera grows in and shrinks out instead of sliding, which suits a full-screen capture surface.
+private val CameraIn: EnterTransition = fadeIn(Motion.base()) + scaleIn(Motion.base(), initialScale = 0.96f)
+private val CameraOut: ExitTransition = fadeOut(Motion.fast()) + scaleOut(Motion.fast(), targetScale = 0.96f)
 
 @UnstableApi
 @Composable
@@ -39,7 +58,14 @@ fun AppNav(sharedText: StateFlow<String?>, onSharedTextConsumed: () -> Unit) {
         nav.navigate("editor/${script.id}")
     }
 
-    NavHost(navController = nav, startDestination = LIST) {
+    NavHost(
+        navController = nav,
+        startDestination = LIST,
+        enterTransition = { PushIn },
+        exitTransition = { PushOut },
+        popEnterTransition = { PopIn },
+        popExitTransition = { PopOut },
+    ) {
         composable(LIST) {
             ScriptListScreen(
                 onOpenScript = { id -> nav.navigate("editor/$id") },
@@ -57,7 +83,7 @@ fun AppNav(sharedText: StateFlow<String?>, onSharedTextConsumed: () -> Unit) {
                 onOpenTake = { takeId -> nav.navigate("take/$scriptId/$takeId?fresh=false") },
             )
         }
-        composable(RECORD) { entry ->
+        composable(RECORD, enterTransition = { CameraIn }, popExitTransition = { CameraOut }) { entry ->
             val scriptId = entry.arguments?.getString("scriptId").orEmpty()
             RecordScreen(
                 scriptId = scriptId,

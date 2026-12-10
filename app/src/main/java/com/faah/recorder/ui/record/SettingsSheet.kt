@@ -1,6 +1,15 @@
 package com.faah.recorder.ui.record
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,8 +52,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,6 +81,7 @@ import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
+import com.faah.recorder.ui.theme.Motion
 import kotlin.math.roundToInt
 
 private val Outline = Color(0xFF3A3A3F)
@@ -91,6 +103,21 @@ fun SettingsSheet(
     onResetBox: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // Landscape keeps the panel composed until its exit finishes, so the panel slides out before onDismiss removes the sheet.
+    val panel = remember { MutableTransitionState(false).apply { targetState = true } }
+    var afterExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val closeThen: (() -> Unit) -> Unit = { then ->
+        if (landscape) {
+            afterExit = then
+            panel.targetState = false
+        } else {
+            then()
+        }
+    }
+    LaunchedEffect(panel.isIdle, panel.currentState) {
+        if (panel.isIdle && !panel.currentState) afterExit?.invoke()
+    }
+
     val body: @Composable (fillHeight: Boolean) -> Unit = { fillHeight ->
         Column(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.fillMaxHeight().padding(top = 16.dp) else Modifier)) {
             Row(
@@ -102,7 +129,7 @@ fun SettingsSheet(
                     style = TextStyle(fontFamily = Inter, fontSize = 19.sp, fontWeight = FontWeight.Bold),
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { closeThen(onDismiss) }, modifier = Modifier.size(44.dp)) {
                     LucideIcon(Ic.Close, "Fechar", size = 22.dp, tint = Faah.Text)
                 }
             }
@@ -114,42 +141,66 @@ fun SettingsSheet(
                 isRecording = isRecording,
                 onPrompterChange = onPrompterChange,
                 onCameraChange = onCameraChange,
-                onEditBox = onEditBox,
-                onResetBox = onResetBox,
+                onEditBox = { closeThen(onEditBox) },
+                onResetBox = { closeThen(onResetBox) },
                 fillHeight = fillHeight,
             )
         }
     }
 
     if (landscape) {
-        BackHandler(onBack = onDismiss)
+        BackHandler { closeThen(onDismiss) }
         Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.5f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-            )
+            AnimatedVisibility(
+                visibleState = panel,
+                modifier = Modifier.fillMaxSize(),
+                enter = fadeIn(Motion.base()),
+                exit = fadeOut(Motion.base()),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        // Once the panel starts closing, taps fall through, so input is never held back during the exit.
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = panel.targetState) {
+                            closeThen(onDismiss)
+                        },
+                )
+            }
             // The panel sits on the side away from the camera and the teleprompter box, so it never covers them.
-            Surface(
+            val slideFrom: (Int) -> Int = { if (mirror) -it else it }
+            AnimatedVisibility(
+                visibleState = panel,
                 modifier = Modifier
                     .align(if (mirror) Alignment.CenterStart else Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .width(400.dp)
-                    // Absorbs taps on the panel so they do not reach the scrim behind it.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-                shape = if (mirror) {
-                    RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
-                } else {
-                    RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
-                },
-                color = Faah.Surface,
-                contentColor = Faah.Text,
+                    .width(400.dp),
+                enter = slideInHorizontally(Motion.base(), slideFrom),
+                exit = slideOutHorizontally(Motion.base(), slideFrom),
             ) {
-                // Only the edge that touches the screen edge needs the cutout inset.
-                val edge = if (mirror) WindowInsetsSides.Start else WindowInsetsSides.End
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(edge + WindowInsetsSides.Vertical))) {
-                    body(true)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Absorbs taps on the panel so they do not reach the scrim behind it.
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = panel.targetState,
+                            onClick = {},
+                        ),
+                    shape = if (mirror) {
+                        RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                    } else {
+                        RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+                    },
+                    color = Faah.Surface,
+                    contentColor = Faah.Text,
+                ) {
+                    // Only the edge that touches the screen edge needs the cutout inset.
+                    val edge = if (mirror) WindowInsetsSides.Start else WindowInsetsSides.End
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(edge + WindowInsetsSides.Vertical))) {
+                        body(true)
+                    }
                 }
             }
         }
@@ -185,26 +236,40 @@ fun ColumnScope.SettingsTabs(
         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Teleprompter") })
         Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Câmera") })
     }
+    // One scroll state per tab, so each keeps its place when you switch away and back.
     val teleprompterScroll = rememberScrollState()
     val cameraScroll = rememberScrollState()
-    Column(
-        Modifier
+    AnimatedContent(
+        targetState = tab,
+        modifier = Modifier
             .fillMaxWidth()
-            .then(if (fillHeight) Modifier.weight(1f) else Modifier)
-            .verticalScroll(if (tab == 0) teleprompterScroll else cameraScroll)
-            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        if (tab == 0) {
-            TeleprompterTab(prompter, onPrompterChange, onEditBox, onResetBox)
-        } else {
-            CameraSettingsPanel(
-                settings = camera,
-                capabilities = capabilities,
-                effectsAvailable = effectsAvailable,
-                isRecording = isRecording,
-                onChange = onCameraChange,
-            )
+            .then(if (fillHeight) Modifier.weight(1f) else Modifier),
+        transitionSpec = {
+            val towards = if (targetState > initialState) 1 else -1
+            (slideInHorizontally(Motion.move()) { it / 8 * towards } + fadeIn(Motion.move())) togetherWith
+                (slideOutHorizontally(Motion.move()) { -it / 8 * towards } + fadeOut(Motion.move()))
+        },
+        label = "settings-tab",
+    ) { current ->
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .verticalScroll(if (current == 0) teleprompterScroll else cameraScroll)
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            if (current == 0) {
+                TeleprompterTab(prompter, onPrompterChange, onEditBox, onResetBox)
+            } else {
+                CameraSettingsPanel(
+                    settings = camera,
+                    capabilities = capabilities,
+                    effectsAvailable = effectsAvailable,
+                    isRecording = isRecording,
+                    onChange = onCameraChange,
+                )
+            }
         }
     }
 }
@@ -334,12 +399,14 @@ private fun TeleprompterTab(
         ) {
             RecordOrientation.entries.forEach { option ->
                 val selected = option == prompter.orientation
+                val fill by animateColorAsState(if (selected) Faah.Text else Color.Transparent, Motion.fast())
+                val labelColor by animateColorAsState(if (selected) Faah.Ink else Faah.Text, Motion.fast())
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(if (selected) Faah.Text else Color.Transparent)
+                        .background(fill)
                         .selectable(
                             selected = selected,
                             role = Role.RadioButton,
@@ -350,7 +417,7 @@ private fun TeleprompterTab(
                     Text(
                         option.label,
                         style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (selected) Faah.Ink else Faah.Text,
+                        color = labelColor,
                     )
                 }
             }
@@ -400,18 +467,20 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        val fill by animateColorAsState(if (selected) Faah.Text else Faah.Chip, Motion.fast())
+        val labelColor by animateColorAsState(if (selected) Faah.Ink else Faah.Text, Motion.fast())
         Box(
             Modifier
                 .height(40.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (selected) Faah.Text else Faah.Chip)
+                .background(fill)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 label,
                 style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = if (selected) Faah.Ink else Faah.Text,
+                color = labelColor,
             )
         }
     }
