@@ -1,6 +1,9 @@
 package com.faah.recorder.data
 
-/** A recorded video of one script. [number] is stable: deleting Take 2 never renames Take 3. */
+/**
+ * A recorded video of one script. [number] is stable: deleting Take 2 never renames Take 3.
+ * [name] is the user's own name; null or blank falls back to "Take N" through [label].
+ */
 data class Take(
     val id: String,
     val number: Int,
@@ -9,8 +12,9 @@ data class Take(
     val durationMs: Long,
     val sizeBytes: Long,
     val galleryUri: String? = null,
+    val name: String? = null,
 ) {
-    val label: String get() = "Take $number"
+    val label: String get() = name?.takeIf { it.isNotBlank() } ?: "Take $number"
     val isInGallery: Boolean get() = galleryUri != null
 }
 
