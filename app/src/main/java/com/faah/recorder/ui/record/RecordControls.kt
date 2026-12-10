@@ -71,12 +71,6 @@ fun BoxScope.RecordDock(
     landscape: Boolean,
     dockAtStart: Boolean,
     state: RecState,
-    scrolling: Boolean,
-    wpm: Int,
-    fontSp: Int,
-    onToggleScroll: () -> Unit,
-    onWpmStep: (Int) -> Unit,
-    onFontStep: (Int) -> Unit,
     onBack: () -> Unit,
     onDiscard: () -> Unit,
     onRecord: () -> Unit,
@@ -85,40 +79,8 @@ fun BoxScope.RecordDock(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rowA: @Composable () -> Unit = {
-        RoundControl(
-            size = 44.dp,
-            description = if (scrolling) "Pausar a rolagem do texto" else "Rolar o texto",
-            onClick = onToggleScroll,
-        ) {
-            if (scrolling) PauseGlyph(18.dp) else PlayGlyph(18.dp)
-        }
-        Stepper(
-            value = wpm,
-            unit = "ppm",
-            landscape = landscape,
-            downDescription = "Mais devagar",
-            onDown = { onWpmStep(-1) },
-            downLabel = { LucideIcon(Ic.Minus, null, tint = Color.White, size = 18.dp) },
-            upDescription = "Mais rápido",
-            onUp = { onWpmStep(1) },
-            upLabel = { LucideIcon(Ic.Plus, null, tint = Color.White, size = 18.dp) },
-        )
-        Stepper(
-            value = fontSp,
-            unit = "letra",
-            landscape = landscape,
-            downDescription = "Letra menor",
-            onDown = { onFontStep(-1) },
-            downLabel = { Text("A", style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.Bold), color = Color.White) },
-            upDescription = "Letra maior",
-            onUp = { onFontStep(1) },
-            upLabel = { Text("A", style = TextStyle(fontFamily = Inter, fontSize = 19.sp, fontWeight = FontWeight.Bold), color = Color.White) },
-        )
-    }
-
     val recording = state.isActive
-    val rowB: @Composable () -> Unit = {
+    val controls: @Composable () -> Unit = {
         RoundControl(size = 44.dp, description = "Voltar ao roteiro", onClick = onBack) {
             LucideIcon(Ic.Back, null, tint = Color.White, size = 22.dp)
         }
@@ -153,7 +115,7 @@ fun BoxScope.RecordDock(
         else -> Brush.horizontalGradient(0f to Color.Transparent, 0.38f to ScrimSolid, 1f to ScrimSolid)
     }
     val padding = when {
-        !landscape -> PaddingValues(start = 16.dp, end = 16.dp, top = 44.dp, bottom = 28.dp)
+        !landscape -> PaddingValues(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 28.dp)
         dockAtStart -> PaddingValues(start = 18.dp, end = 44.dp, top = 16.dp, bottom = 16.dp)
         else -> PaddingValues(start = 44.dp, end = 18.dp, top = 16.dp, bottom = 16.dp)
     }
@@ -173,45 +135,65 @@ fun BoxScope.RecordDock(
         contentAlignment = Alignment.Center,
     ) {
         if (landscape) {
-            val tools: @Composable () -> Unit = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) { rowA() }
-            }
-            val record: @Composable () -> Unit = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) { rowB() }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (dockAtStart) {
-                    record()
-                    tools()
-                } else {
-                    tools()
-                    record()
-                }
-            }
-        } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) { rowA() }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) { rowB() }
-            }
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) { controls() }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) { controls() }
         }
+    }
+}
+
+/** Scroll play/pause, speed and letter size, shown right under the teleprompter box. */
+@Composable
+fun PrompterControls(
+    scrolling: Boolean,
+    wpm: Int,
+    fontSp: Int,
+    onToggleScroll: () -> Unit,
+    onWpmStep: (Int) -> Unit,
+    onFontStep: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(26.dp))
+            .background(Pill)
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        RoundControl(
+            size = 44.dp,
+            description = if (scrolling) "Pausar a rolagem do texto" else "Rolar o texto",
+            onClick = onToggleScroll,
+        ) {
+            if (scrolling) PauseGlyph(18.dp) else PlayGlyph(18.dp)
+        }
+        Stepper(
+            value = wpm,
+            unit = "ppm",
+            downDescription = "Mais devagar",
+            onDown = { onWpmStep(-1) },
+            downLabel = { LucideIcon(Ic.Minus, null, tint = Color.White, size = 18.dp) },
+            upDescription = "Mais rápido",
+            onUp = { onWpmStep(1) },
+            upLabel = { LucideIcon(Ic.Plus, null, tint = Color.White, size = 18.dp) },
+        )
+        Stepper(
+            value = fontSp,
+            unit = "letra",
+            downDescription = "Letra menor",
+            onDown = { onFontStep(-1) },
+            downLabel = { Text("A", style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.Bold), color = Color.White) },
+            upDescription = "Letra maior",
+            onUp = { onFontStep(1) },
+            upLabel = { Text("A", style = TextStyle(fontFamily = Inter, fontSize = 19.sp, fontWeight = FontWeight.Bold), color = Color.White) },
+        )
     }
 }
 
@@ -355,7 +337,6 @@ private fun RecordButton(active: Boolean, enabled: Boolean, onClick: () -> Unit)
 private fun Stepper(
     value: Int,
     unit: String,
-    landscape: Boolean,
     downDescription: String,
     onDown: () -> Unit,
     downLabel: @Composable () -> Unit,
@@ -365,7 +346,7 @@ private fun Stepper(
 ) {
     val readout: @Composable () -> Unit = {
         Column(
-            Modifier.size(width = if (landscape) 44.dp else 48.dp, height = if (landscape) 48.dp else 44.dp),
+            Modifier.size(width = 48.dp, height = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -377,22 +358,16 @@ private fun Stepper(
             Text(unit, style = TextStyle(fontFamily = Inter, fontSize = 10.sp, fontWeight = FontWeight.Medium), color = Dim)
         }
     }
-    val container = Modifier
-        .clip(RoundedCornerShape(22.dp))
-        .background(Glass)
-        .padding(2.dp)
-    if (landscape) {
-        Column(container, horizontalAlignment = Alignment.CenterHorizontally) {
-            StepButton(upDescription, onUp, upLabel)
-            readout()
-            StepButton(downDescription, onDown, downLabel)
-        }
-    } else {
-        Row(container, verticalAlignment = Alignment.CenterVertically) {
-            StepButton(downDescription, onDown, downLabel)
-            readout()
-            StepButton(upDescription, onUp, upLabel)
-        }
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(Glass)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StepButton(downDescription, onDown, downLabel)
+        readout()
+        StepButton(upDescription, onUp, upLabel)
     }
 }
 

@@ -129,7 +129,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
 
     val previewView = remember {
         PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FIT_CENTER
+            scaleType = PreviewView.ScaleType.FILL_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
@@ -213,6 +213,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
     var screenPx by remember { mutableStateOf(IntSize.Zero) }
     val screen = Size(screenPx.width.toFloat(), screenPx.height.toFloat())
     var dockSize by remember { mutableStateOf(IntSize.Zero) }
+    var controlsSize by remember { mutableStateOf(IntSize.Zero) }
     var editMode by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
@@ -303,9 +304,9 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
             val inset = (if (mirror) cutoutRight else cutoutLeft) + 8.dp.toPx()
             val w = screen.width * 0.5f
             val left = if (mirror) screen.width - inset - w else inset
-            Rect(left, screen.height * 0.22f, left + w, screen.height * 0.84f)
+            Rect(left, screen.height * 0.12f, left + w, screen.height * 0.76f)
         } else {
-            val top = if (cutoutTop > 0) cutoutTop + 6.dp.toPx() else 32.dp.toPx()
+            val top = if (cutoutTop > 0) cutoutTop + 2.dp.toPx() else 32.dp.toPx()
             Rect(screen.width * 0.03f, top, screen.width * 0.97f, top + screen.height * 0.30f)
         }
     }
@@ -334,7 +335,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             CameraOverlays(
                 settings = cameraSettings,
-                previewAspect = if (landscape) 16f / 9f else 9f / 16f,
+                previewAspect = if (screenPx.height > 0) screen.width / screen.height else 9f / 16f,
                 modifier = Modifier.fillMaxSize(),
             )
             FocusLayer(previewView = previewView, engine = engine, modifier = Modifier.fillMaxSize())
@@ -357,6 +358,28 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                     onResize = commitBox,
                     onEditDone = { editMode = false },
                     modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            if (screenPx.width > 0 && !editMode) {
+                PrompterControls(
+                    scrolling = autoScroll,
+                    wpm = prompter.wpm,
+                    fontSp = prompter.fontSp,
+                    onToggleScroll = toggleScroll,
+                    onWpmStep = { step ->
+                        app.settings.updatePrompter {
+                            it.copy(wpm = (it.wpm + step * PrompterSettings.WPM_STEP).coerceIn(PrompterSettings.WPM_RANGE))
+                        }
+                    },
+                    onFontStep = { step ->
+                        app.settings.updatePrompter {
+                            it.copy(fontSp = (it.fontSp + step * PrompterSettings.FONT_STEP).coerceIn(PrompterSettings.FONT_RANGE))
+                        }
+                    },
+                    modifier = Modifier
+                        .onSizeChanged { controlsSize = it }
+                        .offset { controlsOffset(boxRect, screen, controlsSize, dockSize, landscape, dockAtStart, 8.dp.toPx()) },
                 )
             }
 
@@ -383,20 +406,6 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 landscape = landscape,
                 dockAtStart = dockAtStart,
                 state = recState,
-                scrolling = autoScroll,
-                wpm = prompter.wpm,
-                fontSp = prompter.fontSp,
-                onToggleScroll = toggleScroll,
-                onWpmStep = { step ->
-                    app.settings.updatePrompter {
-                        it.copy(wpm = (it.wpm + step * PrompterSettings.WPM_STEP).coerceIn(PrompterSettings.WPM_RANGE))
-                    }
-                },
-                onFontStep = { step ->
-                    app.settings.updatePrompter {
-                        it.copy(fontSp = (it.fontSp + step * PrompterSettings.FONT_STEP).coerceIn(PrompterSettings.FONT_RANGE))
-                    }
-                },
                 onBack = requestLeave,
                 onDiscard = discard,
                 onRecord = record,
@@ -681,6 +690,24 @@ private fun DisplayManager.currentRotation(): Int =
 
 private fun Context.hasPermission(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+// Centered under the box, kept clear of the screen edges and the dock; moves up over the box when there is no room below.
+private fun controlsOffset(
+    box: Rect,
+    screen: Size,
+    controls: IntSize,
+    dock: IntSize,
+    landscape: Boolean,
+    dockAtStart: Boolean,
+    gap: Float,
+): IntOffset {
+    val minX = if (landscape && dockAtStart) dock.width.toFloat() else 0f
+    val maxX = (if (landscape && !dockAtStart) screen.width - dock.width else screen.width) - controls.width
+    val x = (box.center.x - controls.width / 2f).coerceIn(minX, maxOf(minX, maxX))
+    val maxY = screen.height - controls.height - gap - (if (landscape) 0 else dock.height)
+    val y = (box.bottom + gap).coerceAtMost(maxY).coerceAtLeast(0f)
+    return IntOffset(x.roundToInt(), y.roundToInt())
+}
 
 // In landscape x counts from the camera's edge, so the mirror flips it when the camera is on the right.
 private fun BoxFrac.toRect(screen: Size, mirror: Boolean): Rect {

@@ -1,5 +1,6 @@
 package com.faah.recorder.ui.record
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,7 +140,7 @@ fun TeleprompterBox(
                         val height = size.height
                         if (height > 0f) {
                             drawRect(
-                                brush = fadeMask(height, 14.dp.toPx()),
+                                brush = fadeMask(height, ReadingLineTop.toPx()),
                                 blendMode = BlendMode.DstIn,
                             )
                         }
@@ -150,7 +151,7 @@ fun TeleprompterBox(
                     text = text,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 18.dp, end = 18.dp, top = 12.dp),
+                        .padding(start = 18.dp, end = 18.dp, top = ReadingLineTop + 2.dp),
                     style = TextStyle(
                         color = Color.White,
                         fontFamily = Inter,
@@ -163,6 +164,8 @@ fun TeleprompterBox(
                 )
                 Spacer(Modifier.height(with(density) { shown.height.toDp() } * 0.8f))
             }
+
+            if (!editMode) ReadingLine(Modifier.padding(top = ReadingLineTop - 1.dp, start = 14.dp, end = 14.dp))
 
             Box(
                 Modifier
@@ -186,6 +189,22 @@ fun TeleprompterBox(
                 )
             }
         }
+    }
+}
+
+/** Text above this line has been read and fades out; read the line right under it. */
+private val ReadingLineTop = 8.dp
+
+@Composable
+private fun ReadingLine(modifier: Modifier) {
+    Canvas(modifier.fillMaxWidth().height(2.dp)) {
+        drawLine(
+            color = Faah.Record,
+            start = Offset(0f, size.height / 2),
+            end = Offset(size.width, size.height / 2),
+            strokeWidth = size.height,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())),
+        )
     }
 }
 
