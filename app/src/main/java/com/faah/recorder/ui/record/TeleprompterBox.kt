@@ -1,5 +1,8 @@
 package com.faah.recorder.ui.record
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -67,6 +70,7 @@ import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
+import com.faah.recorder.ui.theme.Motion
 import kotlinx.coroutines.isActive
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -185,7 +189,9 @@ fun TeleprompterBox(
                 Spacer(Modifier.height(with(density) { shown.height.toDp() } * 0.8f))
             }
 
-            if (!editMode) ReadingLine(Modifier.padding(top = ReadingLineTop - 1.dp, start = 14.dp, end = 14.dp))
+            AnimatedVisibility(visible = !editMode, enter = fadeIn(Motion.base()), exit = fadeOut(Motion.fast())) {
+                ReadingLine(Modifier.padding(top = ReadingLineTop - 1.dp, start = 14.dp, end = 14.dp))
+            }
 
             Box(
                 Modifier
@@ -195,7 +201,7 @@ fun TeleprompterBox(
                     .background(Color.White.copy(alpha = 0.85f)),
             )
 
-            if (editMode) {
+            AnimatedVisibility(visible = editMode, enter = fadeIn(Motion.base()), exit = fadeOut(Motion.fast())) {
                 EditMoveLayer(
                     onDrag = { dx, dy ->
                         live = live.movedWithin(dx, dy, bounds)

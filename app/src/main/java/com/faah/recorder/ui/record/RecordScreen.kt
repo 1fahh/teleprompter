@@ -17,6 +17,17 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
@@ -60,11 +71,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -97,6 +110,7 @@ import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
+import com.faah.recorder.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -114,6 +128,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
     val layoutDirection = LocalLayoutDirection.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val script by remember(scriptId) { app.scripts.observe(scriptId) }.collectAsStateWithLifecycle(initialValue = null)
@@ -225,6 +240,10 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
     LaunchedEffect(recState::class) {
         val from = previousState
         previousState = recState
+        // Only a real start buzzes; resuming after a pause stays quiet.
+        if (recState is RecState.Recording && (from is RecState.Idle || from is RecState.Countdown)) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
         when (recState) {
             is RecState.Recording -> autoScroll = body.isNotBlank() && (
                 if (from is RecState.Paused) resumeAfterPause else prompter.scrollWithRecording
@@ -253,6 +272,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         val current = engine.state.value
         if (current !is RecState.Finalizing) {
             if (current is RecState.Idle) say("Texto de volta ao começo") else {
+                if (current.isActive) haptics.performHapticFeedback(HapticFeedbackType.Reject)
                 engine.discard()
                 say("Take descartado. Texto de volta ao começo.")
             }
@@ -277,6 +297,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                                 onBack()
                             } else {
                                 val take = app.scripts.addTake(scriptId, result.file, result.durationMs)
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onTakeSaved(take.id)
                             }
                         }
@@ -381,7 +402,14 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 )
             }
 
-            if (screenPx.width > 0 && !editMode) {
+            AnimatedVisibility(
+                visible = screenPx.width > 0 && !editMode,
+                modifier = Modifier
+                    .onSizeChanged { controlsSize = it }
+                    .offset { controlsOffset(liveBox ?: boxRect, screen, controlsSize, dockSize, landscape, dockAtStart, 8.dp.toPx()) },
+                enter = fadeIn(Motion.base()),
+                exit = fadeOut(Motion.fast()),
+            ) {
                 PrompterControls(
                     scrolling = autoScroll,
                     wpm = prompter.wpm,
@@ -397,9 +425,6 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                             it.copy(fontSp = (it.fontSp + step * PrompterSettings.FONT_STEP).coerceIn(PrompterSettings.FONT_RANGE))
                         }
                     },
-                    modifier = Modifier
-                        .onSizeChanged { controlsSize = it }
-                        .offset { controlsOffset(liveBox ?: boxRect, screen, controlsSize, dockSize, landscape, dockAtStart, 8.dp.toPx()) },
                 )
             }
 
@@ -416,10 +441,23 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                     .align(Alignment.BottomCenter)
                     .offset { IntOffset(0, -(dockSize.height + gap)) }
             }
-            if (recState.isActive) {
-                RecTimer(state = recState, modifier = statusModifier)
-            } else if (!hasMic) {
-                NoMicChip(modifier = statusModifier)
+            // The pills rise from the dock side while they fade. The timer keeps its last state so it fades with its final clock.
+            val pillGap = with(density) { 8.dp.roundToPx() }
+            val pillSlide = if (landscape) -pillGap else pillGap
+            val pillEnter = fadeIn(Motion.fast()) + slideInVertically(Motion.fast()) { pillSlide }
+            val pillExit = fadeOut(Motion.fast()) + slideOutVertically(Motion.fast()) { pillSlide }
+            var activeState by remember { mutableStateOf<RecState>(RecState.Idle) }
+            if (recState.isActive) activeState = recState
+            AnimatedVisibility(visible = recState.isActive, modifier = statusModifier, enter = pillEnter, exit = pillExit) {
+                RecTimer(state = activeState)
+            }
+            AnimatedVisibility(
+                visible = !recState.isActive && !hasMic,
+                modifier = statusModifier,
+                enter = pillEnter,
+                exit = pillExit,
+            ) {
+                NoMicChip()
             }
 
             RecordDock(
@@ -435,24 +473,42 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 modifier = Modifier.onSizeChanged { dockSize = it },
             )
 
-            note?.let { current ->
-                val toastModifier = if (landscape) {
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset {
-                            val x = if (dockAtStart) dockSize.width / 2 else -dockSize.width / 2
-                            IntOffset(x, -24.dp.roundToPx())
-                        }
-                } else {
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset { IntOffset(0, -(dockSize.height + 24.dp.roundToPx())) }
-                }
-                NoteBubble(current.text, toastModifier)
+            val toastModifier = if (landscape) {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset {
+                        val x = if (dockAtStart) dockSize.width / 2 else -dockSize.width / 2
+                        IntOffset(x, -24.dp.roundToPx())
+                    }
+            } else {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset { IntOffset(0, -(dockSize.height + 24.dp.roundToPx())) }
+            }
+            // A new note replaces the old one; the old note leaves faster than the new one arrives.
+            val noteGap = with(density) { 8.dp.roundToPx() }
+            AnimatedContent(
+                targetState = note,
+                modifier = toastModifier,
+                transitionSpec = {
+                    val exit = fadeOut(Motion.fast()) + slideOutVertically(Motion.fast()) { noteGap } + scaleOut(Motion.fast(), targetScale = 0.96f)
+                    if (targetState == null) {
+                        EnterTransition.None togetherWith exit
+                    } else {
+                        (fadeIn(Motion.base()) + slideInVertically(Motion.base()) { noteGap } + scaleIn(Motion.base(), initialScale = 0.96f)) togetherWith exit
+                    }
+                },
+                label = "note",
+            ) { current ->
+                if (current != null) NoteBubble(current.text, Modifier)
             }
 
-            if (recState is RecState.Countdown) {
-                CountdownOverlay(remaining = recState.remaining)
+            // Holds the last digit, so the overlay can fade out while it still shows it.
+            val countdown = recState as? RecState.Countdown
+            var countdownDigit by remember { mutableIntStateOf(0) }
+            countdown?.let { countdownDigit = it.remaining }
+            AnimatedVisibility(visible = countdown != null, enter = fadeIn(Motion.base()), exit = fadeOut(Motion.fast())) {
+                CountdownOverlay(remaining = countdownDigit)
             }
         }
 
@@ -616,11 +672,20 @@ private fun CountdownOverlay(remaining: Int) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            remaining.toString(),
-            style = TextStyle(fontFamily = Inter, fontSize = 140.sp, lineHeight = 140.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-            color = Color.White,
-        )
+        AnimatedContent(
+            targetState = remaining,
+            transitionSpec = {
+                (fadeIn(Motion.base()) + scaleIn(Motion.base(), initialScale = 1.15f)) togetherWith fadeOut(Motion.fast())
+            },
+            contentAlignment = Alignment.Center,
+            label = "countdown-digit",
+        ) { digit ->
+            Text(
+                digit.toString(),
+                style = TextStyle(fontFamily = Inter, fontSize = 140.sp, lineHeight = 140.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                color = Color.White,
+            )
+        }
         Text(
             "Toque no X para cancelar",
             style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium),

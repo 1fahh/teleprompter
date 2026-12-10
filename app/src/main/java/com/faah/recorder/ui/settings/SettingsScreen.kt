@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -35,6 +36,7 @@ import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.record.SettingsTabs
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
+import com.faah.recorder.ui.theme.pressScale
 
 /** The same Teleprompter and Câmera settings as the record screen's sheet, reachable from the script list. */
 @Composable
@@ -51,13 +53,14 @@ fun SettingsScreen(onBack: () -> Unit) {
     val capabilities by engine.capabilities.collectAsStateWithLifecycle()
     val effectsAvailable by engine.effectsAvailable.collectAsStateWithLifecycle()
 
+    val backSource = remember { MutableInteractionSource() }
     Surface(Modifier.fillMaxSize(), color = Faah.Ink, contentColor = Faah.Text) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.pressScale(backSource).size(48.dp), interactionSource = backSource) {
                     LucideIcon(Ic.Back, "Voltar", size = 24.dp, tint = Faah.Text)
                 }
                 Spacer(Modifier.width(4.dp))

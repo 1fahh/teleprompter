@@ -1,16 +1,22 @@
 package com.faah.recorder.ui.record
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -28,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +66,8 @@ import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
+import com.faah.recorder.ui.theme.Motion
+import com.faah.recorder.ui.theme.pressScale
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val Glass = Color.White.copy(alpha = 0.14f)
@@ -102,7 +111,7 @@ fun BoxScope.RecordDock(
             onClick = onTogglePause,
             enabled = recording,
         ) {
-            if (state is RecState.Paused) PlayGlyph(20.dp) else PauseGlyph(20.dp)
+            PlayPauseGlyph(showPause = state !is RecState.Paused, dim = 20.dp)
         }
         RoundControl(size = 44.dp, description = "Ajustes", onClick = onOpenSettings) {
             LucideIcon(Ic.Sliders, null, tint = Color.White, size = 20.dp)
@@ -172,7 +181,7 @@ fun PrompterControls(
             description = if (scrolling) "Pausar a rolagem do texto" else "Rolar o texto",
             onClick = onToggleScroll,
         ) {
-            if (scrolling) PauseGlyph(18.dp) else PlayGlyph(18.dp)
+            PlayPauseGlyph(showPause = scrolling, dim = 18.dp)
         }
         Stepper(
             value = wpm,
@@ -301,35 +310,60 @@ private fun RoundControl(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val contentAlpha by animateFloatAsState(if (enabled) 1f else 0.3f, Motion.fast())
     Box(
         Modifier
             .size(size)
-            .alpha(if (enabled) 1f else 0.3f)
+            .pressScale(source)
+            .alpha(contentAlpha)
             .clip(CircleShape)
             .background(Glass)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
+/** The red dot becomes a rounded square while recording. Size and corner morph together on a settle spring. */
 @Composable
 private fun RecordButton(active: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val side by animateDpAsState(if (active) 28.dp else 58.dp, Motion.settle(), label = "record-side")
+    val corner by animateDpAsState(if (active) 7.dp else 29.dp, Motion.settle(), label = "record-corner")
+    val contentAlpha by animateFloatAsState(if (enabled) 1f else 0.3f, Motion.fast())
     Box(
         Modifier
             .size(76.dp)
-            .alpha(if (enabled) 1f else 0.3f)
+            .pressScale(source)
+            .alpha(contentAlpha)
             .border(4.dp, Color.White, CircleShape)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .semantics { contentDescription = if (active) "Parar" else "Gravar" },
         contentAlignment = Alignment.Center,
     ) {
-        if (active) {
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Faah.Record))
-        } else {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(Faah.Record))
-        }
+        Box(Modifier.size(side).clip(RoundedCornerShape(corner)).background(Faah.Record))
+    }
+}
+
+/** Play and pause swap with a short crossfade instead of a hard cut. */
+@Composable
+private fun PlayPauseGlyph(showPause: Boolean, dim: Dp) {
+    Crossfade(targetState = showPause, animationSpec = Motion.fast(), label = "play-pause") { pause ->
+        if (pause) PauseGlyph(dim) else PlayGlyph(dim)
     }
 }
 
@@ -374,9 +408,12 @@ private fun Stepper(
 @Composable
 private fun StepButton(description: String, onStep: () -> Unit, label: @Composable () -> Unit) {
     val latestStep by rememberUpdatedState(onStep)
+    // The hold-to-repeat gesture below reports its press here by hand, so the button can scale while it is held.
+    val source = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(44.dp)
+            .pressScale(source)
             .semantics {
                 contentDescription = description
                 role = Role.Button
@@ -384,12 +421,14 @@ private fun StepButton(description: String, onStep: () -> Unit, label: @Composab
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    awaitFirstDown()
+                    val press = PressInteraction.Press(awaitFirstDown().position)
+                    source.tryEmit(press)
                     latestStep()
                     if (withTimeoutOrNull(400L) { untilReleased() } == null) {
                         latestStep()
                         while (withTimeoutOrNull(80L) { untilReleased() } == null) latestStep()
                     }
+                    source.tryEmit(PressInteraction.Release(press))
                 }
             },
         contentAlignment = Alignment.Center,
