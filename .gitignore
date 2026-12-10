@@ -10,3 +10,7 @@ captures/
 /verify/out/
 /dist/
 /.claude/worktrees/
+*.jks
+*.keystore
+keystore.properties
+*.lineage

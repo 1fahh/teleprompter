@@ -237,4 +237,13 @@ Para instalar no Poco pelo cabo:
 
 Sem cabo, copie o `app-release.apk` para o celular, abra pelo gerenciador de arquivos e permita "instalar apps desconhecidos" quando o sistema pedir.
 
-O APK é assinado com a chave de debug. Ele serve para uso pessoal, mas não para a Play Store.
+## Assinatura e versões publicadas
+
+O `assembleRelease` assina com a chave de desenvolvimento da máquina, para qualquer pessoa conseguir compilar e instalar. As versões em Releases passam por `scripts/release.sh`, que assina com a chave de release do projeto. A chave, as senhas e a prova de rotação ficam em `~/.config/faah-recorder/`, fora do repositório.
+
+```mermaid
+flowchart LR
+    D[Chave de desenvolvimento<br/>assinou as primeiras versões] -->|prova de rotação<br/>debug-to-release.lineage| R[Chave de release<br/>assina as versões publicadas]
+```
+
+O Android só aceita atualizar um app se a assinatura nova for a mesma da anterior. A prova de rotação mostra que a chave de release é sucessora da de desenvolvimento, então um celular com uma versão antiga instalada recebe a nova como atualização normal e não perde roteiros nem takes. Faça backup da pasta `~/.config/faah-recorder/`: sem ela não dá para publicar uma atualização que instale por cima das anteriores.
