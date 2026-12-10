@@ -1,7 +1,5 @@
 # Faah Recorder
 
-[![Build](https://github.com/1fahh/teleprompter/actions/workflows/build.yml/badge.svg)](https://github.com/1fahh/teleprompter/actions/workflows/build.yml)
-
 > **English:** an Android teleprompter that records you with the front camera while your script scrolls right under the lens, at the words-per-minute pace you choose. Kotlin, Jetpack Compose and CameraX. UI in Brazilian Portuguese. Download the APK from [Releases](https://github.com/1fahh/teleprompter/releases/latest).
 
 Teleprompter para Android. Você escreve o roteiro, aperta Gravar e grava com a câmera frontal enquanto o texto rola logo abaixo da lente, no ritmo de palavras por minuto que você escolher. Cada take fica guardado dentro do roteiro, pronto para compartilhar ou salvar na galeria.
