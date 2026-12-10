@@ -183,6 +183,9 @@ O emulador não tem o hardware real. Estes pontos dependem do aparelho.
 | Preview | FILL_CENTER, tela cheia | Pedido do usuário. A câmera vai até o topo, sob o furo. O vídeo gravado continua 9:16 e tem cerca de 10% a mais de cada lado do que aparece na tela do Poco |
 | Linha de leitura | Tracejado vermelho no topo da caixa, logo abaixo da câmera | O olhar fica o mais perto possível da lente. O texto acima da linha já foi lido e some |
 | Tamanho da caixa | Alça em L no canto de baixo, sempre visível fora da gravação. Toque longo na caixa para mover | Mexer direto na caixa é mais rápido que abrir os Ajustes. Em pé ela cresce para os dois lados e continua centralizada sob a câmera |
+| Lista de roteiros | Busca sem acento, segurar para selecionar vários, e Renomear, Copiar e Apagar numa barra embaixo | Padrão que o Android já ensina. A busca ignora acento e maiúsculas, então "camera" acha "Câmera". Copiar duplica o texto sem as gravações |
+| Ajustes na tela inicial | Engrenagem no topo da lista abre as mesmas abas Teleprompter e Câmera da gravação | Um só componente de ajustes nos dois lugares. Fora da gravação a câmera só é consultada, não ligada |
+| Compartilhar texto | MainActivity em `singleTop` | Sem isso, um segundo texto compartilhado com o app já aberto era descartado pelo Android |
 | Controles do texto | Play, velocidade e letra logo abaixo da caixa | Pedido do usuário. Ficam junto do texto que controlam. O dock embaixo ficou só com os controles de gravação |
 | Espelho | Preview sempre espelhado, arquivo opcional | Você se vê como num espelho, e o vídeo sai como os outros te veem |
 | Ajustes | Uma folha com abas Teleprompter e Câmera | O dock já tem 8 controles. Mais um botão não cabe em 390dp |

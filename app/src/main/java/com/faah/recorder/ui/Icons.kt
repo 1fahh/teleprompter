@@ -51,6 +51,11 @@ object Ic {
     val Landscape = L.drawable.lucide_ic_rectangle_horizontal
     val Portrait = L.drawable.lucide_ic_rectangle_vertical
     val Lines = L.drawable.lucide_ic_text_align_start
+    val Search = L.drawable.lucide_ic_search
+    val Settings = L.drawable.lucide_ic_settings
+    val Copy = L.drawable.lucide_ic_copy
+    val Rename = L.drawable.lucide_ic_pencil
+    val SelectAll = L.drawable.lucide_ic_check_check
 }
 
 @Composable

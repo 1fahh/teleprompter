@@ -67,6 +67,12 @@ class ScriptRepository(private val context: Context) {
         }
     }
 
+    /** A new script with the same text and no takes, titled "<title> (cópia)". */
+    fun duplicate(id: String): Script? {
+        val source = get(id) ?: return null
+        return create(title = "${source.displayTitle} (cópia)", body = source.body)
+    }
+
     /** Removes the script and deletes its takes folder. */
     fun delete(id: String) {
         if (get(id) == null) return

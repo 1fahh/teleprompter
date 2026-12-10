@@ -16,12 +16,14 @@ import com.faah.recorder.ui.editor.ScriptEditorScreen
 import com.faah.recorder.ui.list.ScriptListScreen
 import com.faah.recorder.ui.record.RecordScreen
 import com.faah.recorder.ui.review.TakeReviewScreen
+import com.faah.recorder.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.StateFlow
 
 private const val LIST = "list"
 private const val EDITOR = "editor/{scriptId}"
 private const val RECORD = "record/{scriptId}"
 private const val TAKE = "take/{scriptId}/{takeId}?fresh={fresh}"
+private const val SETTINGS = "settings"
 
 @UnstableApi
 @Composable
@@ -42,8 +44,10 @@ fun AppNav(sharedText: StateFlow<String?>, onSharedTextConsumed: () -> Unit) {
             ScriptListScreen(
                 onOpenScript = { id -> nav.navigate("editor/$id") },
                 onNewScript = { nav.navigate("editor/${repo.create().id}") },
+                onOpenSettings = { nav.navigate(SETTINGS) },
             )
         }
+        composable(SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
         composable(EDITOR) { entry ->
             val scriptId = entry.arguments?.getString("scriptId").orEmpty()
             ScriptEditorScreen(

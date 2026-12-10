@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -90,7 +91,6 @@ fun SettingsSheet(
     onResetBox: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     val body: @Composable (fillHeight: Boolean) -> Unit = { fillHeight ->
         Column(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.fillMaxHeight().padding(top = 16.dp) else Modifier)) {
             Row(
@@ -106,32 +106,18 @@ fun SettingsSheet(
                     LucideIcon(Ic.Close, "Fechar", size = 22.dp, tint = Faah.Text)
                 }
             }
-            PrimaryTabRow(selectedTabIndex = tab, containerColor = Faah.Surface, contentColor = Faah.Text) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Teleprompter") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Câmera") })
-            }
-            val teleprompterScroll = rememberScrollState()
-            val cameraScroll = rememberScrollState()
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (fillHeight) Modifier.weight(1f) else Modifier)
-                    .verticalScroll(if (tab == 0) teleprompterScroll else cameraScroll)
-                    .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                if (tab == 0) {
-                    TeleprompterTab(prompter, onPrompterChange, onEditBox, onResetBox)
-                } else {
-                    CameraSettingsPanel(
-                        settings = camera,
-                        capabilities = capabilities,
-                        effectsAvailable = effectsAvailable,
-                        isRecording = isRecording,
-                        onChange = onCameraChange,
-                    )
-                }
-            }
+            SettingsTabs(
+                prompter = prompter,
+                camera = camera,
+                capabilities = capabilities,
+                effectsAvailable = effectsAvailable,
+                isRecording = isRecording,
+                onPrompterChange = onPrompterChange,
+                onCameraChange = onCameraChange,
+                onEditBox = onEditBox,
+                onResetBox = onResetBox,
+                fillHeight = fillHeight,
+            )
         }
     }
 
@@ -180,6 +166,49 @@ fun SettingsSheet(
     }
 }
 
+/** The Teleprompter and Câmera tabs, shared by the record screen's sheet and the Ajustes screen. */
+@Composable
+fun ColumnScope.SettingsTabs(
+    prompter: PrompterSettings,
+    camera: CameraSettings,
+    capabilities: CameraCapabilities,
+    effectsAvailable: Boolean,
+    isRecording: Boolean,
+    onPrompterChange: ((PrompterSettings) -> PrompterSettings) -> Unit,
+    onCameraChange: ((CameraSettings) -> CameraSettings) -> Unit,
+    onEditBox: (() -> Unit)?,
+    onResetBox: () -> Unit,
+    fillHeight: Boolean,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Faah.Text) {
+        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Teleprompter") })
+        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Câmera") })
+    }
+    val teleprompterScroll = rememberScrollState()
+    val cameraScroll = rememberScrollState()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (fillHeight) Modifier.weight(1f) else Modifier)
+            .verticalScroll(if (tab == 0) teleprompterScroll else cameraScroll)
+            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        if (tab == 0) {
+            TeleprompterTab(prompter, onPrompterChange, onEditBox, onResetBox)
+        } else {
+            CameraSettingsPanel(
+                settings = camera,
+                capabilities = capabilities,
+                effectsAvailable = effectsAvailable,
+                isRecording = isRecording,
+                onChange = onCameraChange,
+            )
+        }
+    }
+}
+
 /** The sheet's dialog window does not inherit the activity's hidden system bars, so hide them here too. */
 @Composable
 private fun HideSystemBarsInDialog() {
@@ -200,7 +229,7 @@ private fun HideSystemBarsInDialog() {
 private fun TeleprompterTab(
     prompter: PrompterSettings,
     onPrompterChange: ((PrompterSettings) -> PrompterSettings) -> Unit,
-    onEditBox: () -> Unit,
+    onEditBox: (() -> Unit)?,
     onResetBox: () -> Unit,
 ) {
     val sliderColors = SliderDefaults.colors(
@@ -328,7 +357,7 @@ private fun TeleprompterTab(
         }
     }
 
-    Box(
+    if (onEditBox != null) Box(
         Modifier
             .fillMaxWidth()
             .height(48.dp)
