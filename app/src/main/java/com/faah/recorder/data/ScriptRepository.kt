@@ -129,6 +129,17 @@ class ScriptRepository(private val context: Context) {
         }
     }
 
+    /** Blank or null goes back to the default "Take N". The gallery copy keeps the name it was saved with. */
+    fun renameTake(scriptId: String, takeId: String, name: String?) {
+        val clean = name?.trim()?.takeIf { it.isNotEmpty() }
+        commit { list ->
+            list.map { script ->
+                if (script.id != scriptId) script
+                else script.copy(takes = script.takes.map { if (it.id == takeId) it.copy(name = clean) else it })
+            }
+        }
+    }
+
     fun takeFile(scriptId: String, take: Take): File = File(takesDir(scriptId), take.fileName)
 
     private fun commit(transform: (List<Script>) -> List<Script>) {
@@ -200,7 +211,10 @@ private fun Take.toJson(): JSONObject = JSONObject()
     .put("createdAt", createdAt)
     .put("durationMs", durationMs)
     .put("sizeBytes", sizeBytes)
-    .apply { galleryUri?.let { put("galleryUri", it) } }
+    .apply {
+        galleryUri?.let { put("galleryUri", it) }
+        name?.let { put("name", it) }
+    }
 
 private fun JSONObject.toScript(): Script = Script(
     id = getString("id"),
@@ -221,4 +235,5 @@ private fun JSONObject.toTake(): Take = Take(
     durationMs = optLong("durationMs"),
     sizeBytes = optLong("sizeBytes"),
     galleryUri = if (isNull("galleryUri")) null else getString("galleryUri"),
+    name = if (isNull("name")) null else getString("name"),
 )

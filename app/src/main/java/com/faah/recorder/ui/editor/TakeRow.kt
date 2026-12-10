@@ -2,10 +2,19 @@ package com.faah.recorder.ui.editor
 
 import android.media.ThumbnailUtils
 import android.util.Size
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -21,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,18 +40,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Canvas
 import com.faah.recorder.data.Take
 import com.faah.recorder.data.formatClock
 import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
 import com.faah.recorder.ui.theme.Inter
+import com.faah.recorder.ui.theme.Motion
+import com.faah.recorder.ui.theme.pressScale
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -56,23 +69,42 @@ private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
 internal fun TakeRow(
     take: Take,
     file: File,
-    onOpen: () -> Unit,
+    selecting: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onShare: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val press = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
+    val container by animateColorAsState(if (selected) Faah.SurfaceHigh else Faah.Surface, Motion.fast(), label = "take-container")
+    val edge by animateColorAsState(if (selected) Faah.Text else Faah.Line, Motion.fast(), label = "take-edge")
+    val edgeWidth by animateDpAsState(if (selected) 2.dp else 1.dp, Motion.fast(), label = "take-edge-width")
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Faah.Surface,
-        border = BorderStroke(1.dp, Faah.Line),
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScale(press)
+            .clip(shape)
+            .combinedClickable(
+                interactionSource = press,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        shape = shape,
+        color = container,
+        border = BorderStroke(edgeWidth, edge),
     ) {
         Row(
             Modifier.padding(start = 10.dp, top = 10.dp, end = 6.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.weight(1f).clickable(onClick = onOpen),
+                Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -94,16 +126,63 @@ internal fun TakeRow(
                     }
                 }
             }
-            RowIcon(Ic.Share, "Compartilhar ${take.label}", onShare)
-            RowIcon(Ic.Download, "Salvar ${take.label} na galeria", onSave)
-            RowIcon(Ic.Trash, "Apagar ${take.label}", onDelete)
+            TakeRowEnd(
+                take = take,
+                selecting = selecting,
+                selected = selected,
+                onShare = onShare,
+                onSave = onSave,
+                onDelete = onDelete,
+            )
+        }
+    }
+}
+
+/**
+ * A fixed-width slot: the icons and the check mark cross-fade in place, so the title never reflows.
+ * It is its own function so the AnimatedVisibility calls below do not pick up the parent Row's scope.
+ */
+@Composable
+private fun TakeRowEnd(
+    take: Take,
+    selecting: Boolean,
+    selected: Boolean,
+    onShare: () -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Box(Modifier.width(132.dp), contentAlignment = Alignment.CenterEnd) {
+        AnimatedVisibility(
+            visible = !selecting,
+            enter = fadeIn(Motion.base()),
+            exit = fadeOut(Motion.fast()),
+        ) {
+            Row {
+                RowIcon(Ic.Share, "Compartilhar ${take.label}", onShare)
+                RowIcon(Ic.Download, "Salvar ${take.label} na galeria", onSave)
+                RowIcon(Ic.Trash, "Apagar ${take.label}", onDelete)
+            }
+        }
+        AnimatedVisibility(
+            visible = selecting,
+            enter = fadeIn(Motion.base()) + scaleIn(Motion.base(), initialScale = 0.8f),
+            exit = fadeOut(Motion.fast()),
+        ) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                SelectMark(selected)
+            }
         }
     }
 }
 
 @Composable
 private fun RowIcon(icon: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+    val source = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.size(44.dp).pressScale(source),
+    ) {
         LucideIcon(icon, description, size = 20.dp, tint = Faah.Text)
     }
 }
