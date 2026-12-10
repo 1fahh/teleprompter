@@ -11,7 +11,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.Display
 import android.view.Surface
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -203,15 +202,10 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
 
     DisposableEffect(window) {
         val w = window ?: return@DisposableEffect onDispose {}
-        val previousCutoutMode = w.attributes.layoutInDisplayCutoutMode
-        w.attributes = w.attributes.apply {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        }
         val controller = WindowCompat.getInsetsController(w, view)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
-            w.attributes = w.attributes.apply { layoutInDisplayCutoutMode = previousCutoutMode }
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }

@@ -72,10 +72,6 @@ object VideoExport {
         startChooser(context, send, "Compartilhar vídeos")
     }
 
-    /** "Faah_<title sanitized>_Take<n>" without extension. */
-    fun displayName(scriptTitle: String, takeNumber: Int): String =
-        "Faah_${clean(scriptTitle, fallback = "roteiro")}_Take$takeNumber"
-
     /** "Faah_<title sanitized>_<take label sanitized>" without extension. A renamed take keeps its name. */
     fun displayName(scriptTitle: String, take: Take): String =
         "Faah_${clean(scriptTitle, fallback = "roteiro")}_${clean(take.label, fallback = "Take${take.number}")}"

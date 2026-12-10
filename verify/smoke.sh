@@ -30,7 +30,10 @@ sleep 2; shot 02-editor
 ui find "palavras" >/dev/null || fail "editor did not show the word count"
 
 ui tap "Gravar"; sleep 4; shot 03-record-idle
-ui tap "Gravar"; sleep 6; shot 04-recording
+ui tap "Gravar"
+# The first camera open after a cold boot can take several seconds, so wait for the control instead of a fixed time.
+for _ in $(seq 1 20); do ui find "Parar" >/dev/null 2>&1 && break; sleep 1; done
+sleep 2; shot 04-recording
 ui find "Parar" >/dev/null || fail "no stop control while recording"
 ui tap "Pausar a gravação" && sleep 2 && shot 05-paused && ui tap "Continuar a gravação" || true
 sleep 3

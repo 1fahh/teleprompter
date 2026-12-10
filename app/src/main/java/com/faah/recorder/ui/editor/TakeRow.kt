@@ -1,6 +1,7 @@
 package com.faah.recorder.ui.editor
 
 import android.media.ThumbnailUtils
+import android.util.LruCache
 import android.util.Size
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -189,8 +190,9 @@ private fun RowIcon(icon: Int, description: String, onClick: () -> Unit) {
 
 @Composable
 private fun TakeThumbnail(file: File) {
-    val frame by produceState<ImageBitmap?>(initialValue = null, file) {
-        value = withContext(Dispatchers.IO) { firstFrame(file) }
+    val key = "${file.path}:${file.lastModified()}"
+    val frame by produceState(initialValue = thumbnails.get(key), key) {
+        if (value == null) value = withContext(Dispatchers.IO) { firstFrame(file) }?.also { thumbnails.put(key, it) }
     }
     Box(
         Modifier.size(width = 54.dp, height = 72.dp).clip(RoundedCornerShape(10.dp)).background(Faah.Chip),
@@ -200,6 +202,9 @@ private fun TakeThumbnail(file: File) {
         PlayBadge()
     }
 }
+
+// Decoding a video frame takes tens of milliseconds; rows leave and re-enter composition while scrolling.
+private val thumbnails = LruCache<String, ImageBitmap>(48)
 
 private fun firstFrame(file: File): ImageBitmap? = try {
     ThumbnailUtils.createVideoThumbnail(file, Size(216, 288), null)?.asImageBitmap()

@@ -166,10 +166,10 @@ flowchart TD
     FIX --> VAL
 ```
 
-1. Primeiro veio o contrato. Tipos de dados, assinaturas públicas e o `docs/SPEC.md`, tudo compilando com stubs.
+1. Primeiro veio o contrato. Tipos de dados, assinaturas públicas e uma especificação das telas, tudo compilando com stubs. A especificação e o protótipo da primeira versão ficaram no histórico do git (commit `21d4e0b`), porque o app já mudou bastante desde então.
 2. Seis agentes Haiku 5.5 (esforço xhigh) implementaram cada fatia, cada um no seu worktree do git, checando a compilação.
 3. Um agente integrou as fatias, corrigiu o lint e deixou o build verde.
-4. Um Opus 5.5 validou contra o SPEC e no emulador Android com câmera frontal emulada. Um Haiku corrigiu o que ele achou, em duas rodadas.
+4. Um Opus 5.5 validou contra a especificação e no emulador Android com câmera frontal emulada. Um Haiku corrigiu o que ele achou, em duas rodadas.
 5. Os dois detalhes que sobraram (rolagem das abas de ajustes e dock deitado para a esquerda) foram corrigidos à mão e conferidos no emulador.
 
 Foram 12 agentes, cerca de 2h20 de execução e 866 chamadas de ferramenta.
@@ -186,6 +186,8 @@ Tudo em `verify/` roda contra um emulador Android 15 sem janela, com câmera fro
 | `shorttake.sh` | Um take curto demais mostra a mensagem certa |
 | `looks.sh` | Cada filtro muda as cores do preview |
 | `mirror.sh` | O preview é espelhado e o arquivo segue a opção |
+| `list.sh` | Busca sem acento, seleção, copiar, renomear e apagar roteiros, e a tela de Ajustes |
+| `takes.sh` | Grava 3 takes e testa seleção, salvar na galeria, renomear, compartilhar vários, apagar e o player |
 | `ui.py` | Toca em botões pelo nome acessível, sem depender de coordenadas |
 
 O APK de release (com R8, 6,2 MB) passou no `smoke.sh`, e o filtro P&B funcionou nele.
