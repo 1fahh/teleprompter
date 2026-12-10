@@ -182,6 +182,7 @@ O emulador não tem o hardware real. Estes pontos dependem do aparelho.
 | Filtros | Shader OpenGL próprio no CameraX | Não existe ponte pronta CameraX e Media3. Os efeitos de hardware (sépia, mono) são poucos e variam por aparelho |
 | Preview | FILL_CENTER, tela cheia | Pedido do usuário. A câmera vai até o topo, sob o furo. O vídeo gravado continua 9:16 e tem cerca de 10% a mais de cada lado do que aparece na tela do Poco |
 | Linha de leitura | Tracejado vermelho no topo da caixa, logo abaixo da câmera | O olhar fica o mais perto possível da lente. O texto acima da linha já foi lido e some |
+| Tamanho da caixa | Alça em L no canto de baixo, sempre visível fora da gravação. Toque longo na caixa para mover | Mexer direto na caixa é mais rápido que abrir os Ajustes. Em pé ela cresce para os dois lados e continua centralizada sob a câmera |
 | Controles do texto | Play, velocidade e letra logo abaixo da caixa | Pedido do usuário. Ficam junto do texto que controlam. O dock embaixo ficou só com os controles de gravação |
 | Espelho | Preview sempre espelhado, arquivo opcional | Você se vê como num espelho, e o vídeo sai como os outros te veem |
 | Ajustes | Uma folha com abas Teleprompter e Câmera | O dock já tem 8 controles. Mais um botão não cabe em 390dp |

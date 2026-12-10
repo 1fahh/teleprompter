@@ -5,10 +5,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -45,10 +44,15 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,10 +71,16 @@ import kotlinx.coroutines.isActive
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+/** Which side stays put when the box is resized: centered under the camera in portrait, the camera's side in landscape. */
+enum class ResizeAnchor { CENTER, LEFT, RIGHT }
+
 @Composable
 fun TeleprompterBox(
     text: String,
     rectPx: Rect,
+    bounds: Rect,
+    anchor: ResizeAnchor,
+    resizable: Boolean,
     fontSp: Int,
     opacity: Float,
     scrollState: ScrollState,
@@ -78,8 +88,9 @@ fun TeleprompterBox(
     wpm: Int,
     editMode: Boolean,
     onAutoScrollEnded: () -> Unit,
-    onMove: (Rect) -> Unit,
-    onResize: (Rect) -> Unit,
+    onLiveRect: (Rect) -> Unit,
+    onCommit: (Rect) -> Unit,
+    onLongPress: () -> Unit,
     onEditDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -114,22 +125,31 @@ fun TeleprompterBox(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val screenW = with(density) { maxWidth.toPx() }
-        val screenH = with(density) { maxHeight.toPx() }
-        val minW = with(density) { 160.dp.toPx() }.coerceAtMost(screenW)
-        val minH = with(density) { 100.dp.toPx() }.coerceAtMost(screenH)
+    Box(modifier.fillMaxSize()) {
+        val minW = with(density) { 160.dp.toPx() }.coerceAtMost(bounds.width)
+        val minH = with(density) { 100.dp.toPx() }.coerceAtMost(bounds.height)
+        // Follows the finger during a drag and snaps back to rectPx once the committed value arrives.
         var live by remember(rectPx, editMode) { mutableStateOf(rectPx) }
-        val onMoveNow by rememberUpdatedState(onMove)
-        val onResizeNow by rememberUpdatedState(onResize)
-        val shown = if (editMode) live else rectPx
+        val onLiveRectNow by rememberUpdatedState(onLiveRect)
+        val onCommitNow by rememberUpdatedState(onCommit)
+        val onLongPressNow by rememberUpdatedState(onLongPress)
+        val haptics = LocalHapticFeedback.current
+        val shown = live
 
         Box(
             Modifier
                 .offset { IntOffset(shown.left.roundToInt(), shown.top.roundToInt()) }
                 .size(with(density) { shown.width.toDp() }, with(density) { shown.height.toDp() })
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black.copy(alpha = opacity)),
+                .background(Color.Black.copy(alpha = opacity))
+                .pointerInput(resizable, editMode) {
+                    if (resizable && !editMode) {
+                        detectTapGestures(onLongPress = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongPressNow()
+                        })
+                    }
+                },
         ) {
             Column(
                 Modifier
@@ -177,15 +197,25 @@ fun TeleprompterBox(
 
             if (editMode) {
                 EditMoveLayer(
-                    onDrag = { dx, dy -> live = live.movedWithin(dx, dy, screenW, screenH) },
-                    onDragEnd = { onMoveNow(live) },
+                    onDrag = { dx, dy ->
+                        live = live.movedWithin(dx, dy, bounds)
+                        onLiveRectNow(live)
+                    },
+                    onDragEnd = { onCommitNow(live) },
                     onDone = onEditDone,
                     modifier = Modifier.fillMaxSize(),
                 )
-                EditResizeHandle(
-                    onDrag = { dx, dy -> live = live.resizedWithin(dx, dy, screenW, screenH, minW, minH) },
-                    onDragEnd = { onResizeNow(live) },
-                    modifier = Modifier.align(Alignment.BottomEnd),
+            }
+            if (resizable) {
+                val atStart = anchor == ResizeAnchor.RIGHT
+                ResizeHandle(
+                    atStart = atStart,
+                    onDrag = { dx, dy ->
+                        live = live.resizedWithin(dx, dy, anchor, bounds, minW, minH)
+                        onLiveRectNow(live)
+                    },
+                    onDragEnd = { onCommitNow(live) },
+                    modifier = Modifier.align(if (atStart) Alignment.BottomStart else Alignment.BottomEnd),
                 )
             }
         }
@@ -271,8 +301,10 @@ private fun EditMoveLayer(
     }
 }
 
+/** An L-shaped grip in the box's bottom corner; dragging it changes width and height. */
 @Composable
-private fun EditResizeHandle(
+private fun ResizeHandle(
+    atStart: Boolean,
     onDrag: (dx: Float, dy: Float) -> Unit,
     onDragEnd: () -> Unit,
     modifier: Modifier,
@@ -281,10 +313,7 @@ private fun EditResizeHandle(
     val onDragEndNow by rememberUpdatedState(onDragEnd)
     Box(
         modifier
-            .padding(6.dp)
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White)
+            .size(48.dp)
             .semantics { contentDescription = "Redimensionar a caixa" }
             .pointerInput(Unit) {
                 detectDragGestures(
@@ -293,11 +322,33 @@ private fun EditResizeHandle(
                         onDragNow(drag.x, drag.y)
                     },
                     onDragEnd = { onDragEndNow() },
+                    onDragCancel = { onDragEndNow() },
                 )
             },
-        contentAlignment = Alignment.Center,
     ) {
-        LucideIcon(Ic.Resize, null, tint = Faah.Ink, size = 18.dp)
+        Canvas(
+            Modifier
+                .align(if (atStart) Alignment.BottomStart else Alignment.BottomEnd)
+                .padding(11.dp)
+                .size(16.dp),
+        ) {
+            val path = Path().apply {
+                if (atStart) {
+                    moveTo(0f, 0f)
+                    lineTo(0f, size.height)
+                    lineTo(size.width, size.height)
+                } else {
+                    moveTo(size.width, 0f)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                }
+            }
+            drawPath(
+                path,
+                Color.White.copy(alpha = 0.9f),
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+        }
     }
 }
 
@@ -313,23 +364,36 @@ private fun fadeMask(height: Float, edgePx: Float): Brush {
     )
 }
 
-private fun Rect.movedWithin(dx: Float, dy: Float, screenW: Float, screenH: Float): Rect {
-    val left = (left + dx).coerceIn(0f, max(0f, screenW - width))
-    val top = (top + dy).coerceIn(0f, max(0f, screenH - height))
+private fun Rect.movedWithin(dx: Float, dy: Float, bounds: Rect): Rect {
+    val left = (left + dx).coerceIn(bounds.left, max(bounds.left, bounds.right - width))
+    val top = (top + dy).coerceIn(bounds.top, max(bounds.top, bounds.bottom - height))
     return Rect(left, top, left + width, top + height)
 }
 
 private fun Rect.resizedWithin(
     dx: Float,
     dy: Float,
-    screenW: Float,
-    screenH: Float,
+    anchor: ResizeAnchor,
+    bounds: Rect,
     minW: Float,
     minH: Float,
 ): Rect {
-    val maxW = max(0f, screenW - left)
-    val maxH = max(0f, screenH - top)
-    val w = (width + dx).coerceIn(minOf(minW, maxW), maxW)
+    val maxH = max(0f, bounds.bottom - top)
     val h = (height + dy).coerceIn(minOf(minH, maxH), maxH)
-    return Rect(left, top, left + w, top + h)
+    val (newLeft, newRight) = when (anchor) {
+        ResizeAnchor.LEFT -> {
+            val maxW = max(0f, bounds.right - left)
+            left to left + (width + dx).coerceIn(minOf(minW, maxW), maxW)
+        }
+        ResizeAnchor.RIGHT -> {
+            val maxW = max(0f, right - bounds.left)
+            right - (width - dx).coerceIn(minOf(minW, maxW), maxW) to right
+        }
+        ResizeAnchor.CENTER -> {
+            val half = minOf(center.x - bounds.left, bounds.right - center.x)
+            val w = (width + 2 * dx).coerceIn(minOf(minW, 2 * half), 2 * half)
+            center.x - w / 2 to center.x + w / 2
+        }
+    }
+    return Rect(newLeft, top, newRight, top + h)
 }

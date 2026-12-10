@@ -311,6 +311,15 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
         }
     }
     val boxRect = (stored?.toRect(screen, mirror) ?: defaultRect).clampedTo(screen)
+    var liveBox by remember(boxRect) { mutableStateOf<Rect?>(null) }
+    val boxBounds = with(density) {
+        val reserve = controlsSize.height + 16.dp.toPx()
+        when {
+            !landscape -> Rect(0f, 0f, screen.width, screen.height - dockSize.height - reserve)
+            dockAtStart -> Rect(dockSize.width.toFloat(), 0f, screen.width, screen.height - reserve)
+            else -> Rect(0f, 0f, screen.width - dockSize.width, screen.height - reserve)
+        }
+    }
     val commitBox: (Rect) -> Unit = { rect ->
         val frac = rect.toBoxFrac(screen, mirror)
         app.settings.updatePrompter { if (landscape) it.copy(landscapeBox = frac) else it.copy(portraitBox = frac) }
@@ -344,6 +353,13 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 TeleprompterBox(
                     text = if (body.isBlank()) EMPTY_SCRIPT else body,
                     rectPx = boxRect,
+                    bounds = boxBounds,
+                    anchor = when {
+                        !landscape -> ResizeAnchor.CENTER
+                        mirror -> ResizeAnchor.RIGHT
+                        else -> ResizeAnchor.LEFT
+                    },
+                    resizable = recState is RecState.Idle,
                     fontSp = prompter.fontSp,
                     opacity = prompter.boxOpacity,
                     scrollState = scrollState,
@@ -354,8 +370,12 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                         autoScroll = false
                         say("Fim do roteiro")
                     },
-                    onMove = commitBox,
-                    onResize = commitBox,
+                    onLiveRect = { liveBox = it },
+                    onCommit = commitBox,
+                    onLongPress = {
+                        editMode = true
+                        say("Arraste a caixa para mover. Toque em Concluir.")
+                    },
                     onEditDone = { editMode = false },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -379,7 +399,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                     },
                     modifier = Modifier
                         .onSizeChanged { controlsSize = it }
-                        .offset { controlsOffset(boxRect, screen, controlsSize, dockSize, landscape, dockAtStart, 8.dp.toPx()) },
+                        .offset { controlsOffset(liveBox ?: boxRect, screen, controlsSize, dockSize, landscape, dockAtStart, 8.dp.toPx()) },
                 )
             }
 
