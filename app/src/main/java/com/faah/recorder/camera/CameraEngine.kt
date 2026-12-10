@@ -70,7 +70,7 @@ import kotlin.math.sqrt
  *   [discard] cancels a countdown or stops and deletes the file (Discarded). Both are no-ops when Idle.
  * - User-facing problems (pt-BR) are emitted on [messages].
  */
-class CameraEngine(private val context: Context) : AutoCloseable {
+class CameraEngine(private val context: Context) : TakeRecorder {
     private val _state = MutableStateFlow<RecState>(RecState.Idle)
     private val _capabilities = MutableStateFlow<CameraCapabilities?>(null)
     private val _effectsAvailable = MutableStateFlow(true)
@@ -94,7 +94,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
     private var activeTake: ActiveTake? = null
     private var audioLevel = 0f
 
-    val state: StateFlow<RecState> get() = _state.asStateFlow()
+    override val state: StateFlow<RecState> get() = _state.asStateFlow()
     val capabilities: StateFlow<CameraCapabilities?> get() = _capabilities.asStateFlow()
     val effectsAvailable: StateFlow<Boolean> get() = _effectsAvailable.asStateFlow()
     val messages: SharedFlow<String> get() = _messages.asSharedFlow()
@@ -119,6 +119,16 @@ class CameraEngine(private val context: Context) : AutoCloseable {
             _effectsAvailable.value = false
         }
         if (!bindUseCases(provider, withEffect = false)) _messages.tryEmit(OPEN_FAILED)
+    }
+
+    /** Turns the camera off, so the privacy dot goes out. A later [bind] brings it back. Ignored during a take. */
+    fun unbind(): Unit {
+        if (activeTake != null) return
+        cameraProvider?.unbindAll()
+        camera = null
+        preview = null
+        videoCapture = null
+        boundWithEffect = false
     }
 
     fun applyLive(live: LiveControls): Unit {
@@ -158,7 +168,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
         control.startFocusAndMetering(builder.build())
     }
 
-    fun startRecording(file: File, countdownSec: Int, withAudio: Boolean, onResult: (RecResult) -> Unit): Unit {
+    override fun startRecording(file: File, countdownSec: Int, withAudio: Boolean, onResult: (RecResult) -> Unit): Unit {
         if (activeTake != null || videoCapture == null) {
             onResult(RecResult.Failed(NOT_READY))
             return
@@ -174,7 +184,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
         }
     }
 
-    fun togglePause(): Unit {
+    override fun togglePause(): Unit {
         val recording = activeTake?.recording ?: return
         when (_state.value) {
             is RecState.Recording -> recording.pause()
@@ -183,7 +193,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
         }
     }
 
-    fun stop(): Unit {
+    override fun stop(): Unit {
         val take = activeTake ?: return
         when {
             _state.value == RecState.Finalizing -> Unit
@@ -192,7 +202,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
         }
     }
 
-    fun discard(): Unit {
+    override fun discard(): Unit {
         val take = activeTake ?: return
         if (_state.value == RecState.Finalizing) return
         // The recording exists from beginCapture on, even before CameraX reports Start, so it decides how to stop.
@@ -372,7 +382,7 @@ class CameraEngine(private val context: Context) : AutoCloseable {
             when {
                 take.discard -> RecResult.Discarded
                 keep -> RecResult.Saved(take.file, durationMs)
-                event.error == VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA -> RecResult.Failed(TOO_SHORT)
+                event.error == VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA -> RecResult.Failed(TOO_SHORT_MESSAGE)
                 else -> RecResult.Failed(FINALIZE_FAILED)
             },
         )
@@ -405,7 +415,6 @@ private const val OPEN_FAILED = "Não foi possível abrir a câmera frontal"
 private const val EFFECT_LOST = "Os filtros pararam de funcionar e foram desligados"
 private const val START_FAILED = "Não foi possível iniciar a gravação"
 private const val FINALIZE_FAILED = "Não foi possível gravar o vídeo"
-private const val TOO_SHORT = "Gravação curta demais. Tente de novo."
 private const val TAG = "FaahCamera"
 
 private val SAVABLE_ERRORS = setOf(

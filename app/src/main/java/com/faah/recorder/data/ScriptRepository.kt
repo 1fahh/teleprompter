@@ -26,7 +26,7 @@ import kotlin.random.Random
 
 /**
  * Scripts and their takes, persisted as JSON in filesDir/scripts.json (android.util.AtomicFile,
- * written off the main thread in order). Video files live in
+ * written off the main thread in order). Recordings live in
  * (getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir/Movies)/takes/<scriptId>/.
  * [scripts] is sorted by updatedAt, newest first. Every mutation updates [scripts] synchronously.
  */
@@ -80,19 +80,20 @@ class ScriptRepository(private val context: Context) {
         writer.launch { takesDir(id).deleteRecursively() }
     }
 
-    /** A fresh, not yet existing .mp4 file in the script's takes folder. */
-    fun newTakeFile(scriptId: String): File {
+    /** A fresh, not yet existing file in the script's takes folder: .mp4 for video, .m4a for voice. */
+    fun newTakeFile(scriptId: String, kind: TakeKind = TakeKind.VIDEO): File {
         val dir = takesDir(scriptId).apply { mkdirs() }
         val stamp = LocalDateTime.now().format(STAMP)
+        val extension = if (kind == TakeKind.AUDIO) "m4a" else "mp4"
         var candidate: File
         do {
-            candidate = File(dir, "take_${stamp}_${"%04x".format(Random.nextInt(0x10000))}.mp4")
+            candidate = File(dir, "take_${stamp}_${"%04x".format(Random.nextInt(0x10000))}.$extension")
         } while (candidate.exists())
         return candidate
     }
 
     /** Registers a finished recording as the script's next take number. */
-    fun addTake(scriptId: String, file: File, durationMs: Long): Take {
+    fun addTake(scriptId: String, file: File, durationMs: Long, kind: TakeKind = TakeKind.VIDEO): Take {
         val script = checkNotNull(get(scriptId)) { "Roteiro $scriptId não existe" }
         val now = System.currentTimeMillis()
         val take = Take(
@@ -102,6 +103,7 @@ class ScriptRepository(private val context: Context) {
             createdAt = now,
             durationMs = durationMs,
             sizeBytes = file.length(),
+            kind = kind,
         )
         commit { list ->
             list.map { if (it.id == scriptId) it.copy(takes = it.takes + take, updatedAt = now) else it }
@@ -211,6 +213,7 @@ private fun Take.toJson(): JSONObject = JSONObject()
     .put("createdAt", createdAt)
     .put("durationMs", durationMs)
     .put("sizeBytes", sizeBytes)
+    .put("kind", kind.name)
     .apply {
         galleryUri?.let { put("galleryUri", it) }
         name?.let { put("name", it) }
@@ -236,4 +239,6 @@ private fun JSONObject.toTake(): Take = Take(
     sizeBytes = optLong("sizeBytes"),
     galleryUri = if (isNull("galleryUri")) null else getString("galleryUri"),
     name = if (isNull("name")) null else getString("name"),
+    // A missing or unknown kind is an old video take.
+    kind = optString("kind").let { stored -> TakeKind.entries.firstOrNull { it.name == stored } ?: TakeKind.VIDEO },
 )

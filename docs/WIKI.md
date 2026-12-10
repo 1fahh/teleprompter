@@ -55,7 +55,7 @@ São cerca de 5.400 linhas de Kotlin em `app/src/main/java/com/faah/recorder/`. 
 
 ## Os dados
 
-Um roteiro (`Script`) tem título, texto e uma lista de takes. Um take (`Take`) aponta para um arquivo `.mp4` e guarda número, duração, tamanho e, se você salvou, o endereço dele na galeria.
+Um roteiro (`Script`) tem título, texto e uma lista de takes. Um take (`Take`) aponta para um arquivo `.mp4`, ou `.m4a` se for um take só de voz. Ele guarda número, duração, tamanho, o tipo (`kind`) e, se você salvou, o endereço dele na galeria. Um take antigo, sem `kind` gravado, é lido como vídeo.
 
 - Os roteiros ficam num único arquivo `scripts.json` dentro do app.
 - Os vídeos ficam em `Android/data/com.faah.recorder/files/Movies/takes/<roteiro>/`.
@@ -122,6 +122,35 @@ O preview é sempre espelhado, como um espelho. A opção "Espelhar o vídeo gra
 ## Deitado
 
 Em "Deitado", a caixa de texto fica do lado da câmera e o dock vai para o lado oposto. Os dois sentidos de paisagem funcionam. O botão Gravar fica sempre junto à borda da tela, e a folha de ajustes abre como painel lateral para não cobrir o texto.
+
+## Modo só voz
+
+Na tela de gravar, o seletor Vídeo ou Voz escolhe o tipo de take. No modo voz o teleprompter rola igual, mas só o microfone grava. A câmera é desligada e a bolinha de privacidade apaga.
+
+```mermaid
+flowchart LR
+    R["RecordScreen<br/>modo Vídeo ou Voz"] --> TR["TakeRecorder<br/>mesma interface"]
+    TR --> CE["CameraEngine<br/>CameraX, arquivo .mp4"]
+    TR --> AE["AudioEngine<br/>MediaRecorder, arquivo .m4a"]
+    R -->|modo Voz| OFF["unbind<br/>câmera desligada"]
+    OFF -.-> CE
+```
+
+A tela guarda os dois motores e escolhe um pelo modo. Os dois implementam `TakeRecorder`, então botões, contagem, pausa e revisão não sabem qual está ativo. O `AudioEngine` segue a mesma máquina de estados de `RecState`, e cada take termina com um único resultado, como no vídeo.
+
+**O que grava.** Um arquivo MPEG-4 com áudio AAC, 48 kHz, mono e 128 kbps. Dá cerca de 1 MB por minuto.
+
+**Onde fica.** O take vai para a mesma pasta dos vídeos, com extensão `.m4a`. Ao salvar na galeria, o arquivo entra no acervo de áudio. O caminho é `Recordings/Faah Recorder` no Android 12 ou mais novo, e `Music/Faah Recorder` no Android 10 e 11. Compartilhar envia o arquivo como `audio/mp4`.
+
+**Por que MediaRecorder e não CameraX.** O CameraX só grava áudio junto com um vídeo. Sem câmera, o `VideoCapture` não tem o que gravar. O `MediaRecorder` grava o microfone sozinho e tem pausa e retomada, então o `AudioEngine` pode seguir o mesmo contrato do `CameraEngine`.
+
+**Regras.**
+
+- O seletor só aparece com a gravação parada.
+- O modo fica nos ajustes, então a próxima gravação abre no mesmo modo.
+- Sem permissão de câmera, o modo voz continua disponível. Sem permissão de microfone, o modo voz pede o microfone e não mostra a tela de gravar.
+- Sair da tela durante uma gravação de voz salva o take, como no vídeo. Em segundo plano o Android silencia o microfone de um app que não está na frente, então a gravação termina ao sair.
+- Na revisão, um take de voz mostra o microfone no lugar do vídeo. Os controles ficam sempre visíveis, porque não há imagem para cobrir.
 
 ## Movimento e transições
 
@@ -219,6 +248,7 @@ O emulador não tem o hardware real. Estes pontos dependem do aparelho.
 | Espelho | Preview sempre espelhado, arquivo opcional | Você se vê como num espelho, e o vídeo sai como os outros te veem |
 | Ajustes | Uma folha com abas Teleprompter e Câmera | O dock já tem 8 controles. Mais um botão não cabe em 390dp |
 | Persistência | JSON + SharedPreferences | Poucos dados, sem precisar de banco |
+| Modo só voz | `MediaRecorder` no lugar do CameraX | O CameraX só grava áudio junto com um vídeo. Sem câmera, o `MediaRecorder` grava o microfone sozinho em AAC |
 
 ## Como compilar e instalar
 

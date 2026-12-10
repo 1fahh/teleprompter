@@ -1,7 +1,9 @@
 package com.faah.recorder.data
 
+enum class TakeKind { VIDEO, AUDIO }
+
 /**
- * A recorded video of one script. [number] is stable: deleting Take 2 never renames Take 3.
+ * A recording of one script, video or voice only. [number] is stable: deleting Take 2 never renames Take 3.
  * [name] is the user's own name; null or blank falls back to "Take N" through [label].
  */
 data class Take(
@@ -13,9 +15,11 @@ data class Take(
     val sizeBytes: Long,
     val galleryUri: String? = null,
     val name: String? = null,
+    val kind: TakeKind = TakeKind.VIDEO,
 ) {
     val label: String get() = name?.takeIf { it.isNotBlank() } ?: "Take $number"
     val isInGallery: Boolean get() = galleryUri != null
+    val isAudio: Boolean get() = kind == TakeKind.AUDIO
 }
 
 /** [takes] is ordered oldest first. */

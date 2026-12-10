@@ -8,6 +8,8 @@ data class BoxFrac(val x: Float, val y: Float, val w: Float, val h: Float)
 
 enum class RecordOrientation(val label: String) { PORTRAIT("Em pé"), LANDSCAPE("Deitado") }
 
+enum class RecordMode(val label: String) { VIDEO("Vídeo"), VOICE("Voz") }
+
 data class PrompterSettings(
     val wpm: Int = 140,
     val fontSp: Int = 28,
@@ -17,6 +19,7 @@ data class PrompterSettings(
     val orientation: RecordOrientation = RecordOrientation.PORTRAIT,
     val portraitBox: BoxFrac? = null,
     val landscapeBox: BoxFrac? = null,
+    val recordMode: RecordMode = RecordMode.VIDEO,
 ) {
     companion object {
         val WPM_RANGE = 60..300

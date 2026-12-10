@@ -1,6 +1,7 @@
 package com.faah.recorder.ui.editor
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,6 +78,13 @@ internal const val ALREADY_IN_GALLERY = "Este take já está na galeria"
 internal const val ALREADY_IN_GALLERY_ALL = "Já estavam na galeria"
 internal const val GALLERY_SAVE_FAILED = "Não foi possível salvar na galeria."
 
+/** Where a saved take lands. Voice takes go to the audio collection, which has its own folder names. */
+internal fun savedMessage(take: Take): String = when {
+    !take.isAudio -> SAVED_TO_GALLERY
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "Salvo em Gravações › Faah Recorder"
+    else -> "Salvo em Música › Faah Recorder"
+}
+
 /** A new instance per message, so showing the same text again restarts the hide timer. */
 internal class ToastMessage(val text: String)
 
@@ -95,11 +103,19 @@ internal suspend fun saveTakeToGallery(
     false
 }
 
-/** Toast text after a bulk save. Takes that were already in the gallery are skipped, not counted as failures. */
-internal fun galleryResult(saved: Int, failed: Int): String {
+/**
+ * Toast text after a bulk save. Takes that were already in the gallery are skipped, not counted as failures.
+ * Any voice take in the batch switches the wording to "gravação", since the batch is no longer only videos.
+ */
+internal fun galleryResult(saved: Int, failed: Int, anyAudio: Boolean): String {
     if (saved == 0 && failed == 0) return ALREADY_IN_GALLERY_ALL
     if (saved == 0) return GALLERY_SAVE_FAILED
-    val text = if (saved == 1) "1 vídeo salvo na galeria" else "$saved vídeos salvos na galeria"
+    val text = when {
+        anyAudio && saved == 1 -> "1 gravação salva no celular"
+        anyAudio -> "$saved gravações salvas no celular"
+        saved == 1 -> "1 vídeo salvo na galeria"
+        else -> "$saved vídeos salvos na galeria"
+    }
     return if (failed == 0) text else "$text · $failed com erro"
 }
 
