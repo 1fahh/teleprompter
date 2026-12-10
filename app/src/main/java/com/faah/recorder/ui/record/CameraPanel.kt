@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,6 +51,7 @@ import androidx.compose.ui.util.lerp
 import com.faah.recorder.camera.CameraCapabilities
 import com.faah.recorder.camera.Look
 import com.faah.recorder.camera.Looks
+import com.faah.recorder.camera.resolve
 import com.faah.recorder.data.BitrateLevel
 import com.faah.recorder.data.CameraSettings
 import com.faah.recorder.data.ManualExposure
@@ -286,13 +288,14 @@ private fun VideoSection(
     onChange: CameraChange,
 ) {
     val enabled = !isRecording
+    val bound = remember(settings, capabilities) { settings.resolve(capabilities).bind }
     Column(verticalArrangement = Arrangement.spacedBy(ControlGap)) {
         LabelRow("Vídeo")
         if (isRecording) Hint("Pare a gravação para mudar")
         SubLabel("Resolução")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             capabilities.resolutions.sortedBy { it.ordinal }.forEach { resolution ->
-                OptionChip(resolution.label, selected = resolution == settings.resolution, enabled = enabled) {
+                OptionChip(resolution.label, selected = resolution == bound.resolution, enabled = enabled) {
                     onChange { it.copy(resolution = resolution) }
                 }
             }
@@ -300,7 +303,7 @@ private fun VideoSection(
         SubLabel("Quadros por segundo")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             capabilities.frameRates.sortedBy { it.ordinal }.forEach { rate ->
-                OptionChip(rate.fps.toString(), selected = rate == settings.frameRate, enabled = enabled) {
+                OptionChip(rate.fps.toString(), selected = rate == bound.frameRate, enabled = enabled) {
                     onChange { it.copy(frameRate = rate) }
                 }
             }
@@ -426,6 +429,10 @@ private fun sliderColors(): SliderColors = SliderDefaults.colors(
     thumbColor = Faah.Text,
     activeTrackColor = Faah.Text,
     inactiveTrackColor = Faah.Chip,
+    activeTickColor = Color.Transparent,
+    inactiveTickColor = Color.Transparent,
+    disabledActiveTickColor = Color.Transparent,
+    disabledInactiveTickColor = Color.Transparent,
 )
 
 @Composable

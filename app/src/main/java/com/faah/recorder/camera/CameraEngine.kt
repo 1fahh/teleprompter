@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.util.Log
 import android.util.Range
 import android.view.Surface
 import androidx.camera.camera2.interop.applyCamera2InteropAsync
@@ -366,11 +367,13 @@ class CameraEngine(private val context: Context) : AutoCloseable {
     private fun onFinalize(take: ActiveTake, event: VideoRecordEvent.Finalize, durationMs: Long) {
         val keep = !take.discard && event.error in SAVABLE_ERRORS && take.file.length() > 0
         if (!keep) take.file.delete()
+        if (!keep && !take.discard) Log.w(TAG, "Take finalized with error ${event.error}")
         complete(
             when {
                 take.discard -> RecResult.Discarded
                 keep -> RecResult.Saved(take.file, durationMs)
-                else -> RecResult.Failed("Não foi possível gravar o vídeo (erro ${event.error})")
+                event.error == VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA -> RecResult.Failed(TOO_SHORT)
+                else -> RecResult.Failed(FINALIZE_FAILED)
             },
         )
     }
@@ -401,6 +404,9 @@ private const val NOT_READY = "A câmera ainda não está pronta"
 private const val OPEN_FAILED = "Não foi possível abrir a câmera frontal"
 private const val EFFECT_LOST = "Os filtros pararam de funcionar e foram desligados"
 private const val START_FAILED = "Não foi possível iniciar a gravação"
+private const val FINALIZE_FAILED = "Não foi possível gravar o vídeo"
+private const val TOO_SHORT = "Gravação curta demais. Tente de novo."
+private const val TAG = "FaahCamera"
 
 private val SAVABLE_ERRORS = setOf(
     VideoRecordEvent.Finalize.ERROR_NONE,

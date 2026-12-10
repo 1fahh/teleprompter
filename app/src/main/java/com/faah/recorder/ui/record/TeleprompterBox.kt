@@ -235,7 +235,7 @@ private fun EditMoveLayer(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LucideIcon(Ic.Move, null, tint = Color.White, size = 16.dp)
-                Text("Arraste para mover", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
+                Text("Arraste para mover", style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
             }
             Box(
                 Modifier
@@ -246,7 +246,7 @@ private fun EditMoveLayer(
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Concluir", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Faah.Ink)
+                Text("Concluir", style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Faah.Ink)
             }
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.faah.recorder.R
 
 /** The prototype's palette. Use these names instead of raw hex values in screens. */
@@ -58,7 +59,8 @@ private val Colors = darkColorScheme(
     error = Faah.DangerText,
 )
 
-private fun TextStyle.inter() = copy(fontFamily = Inter)
+// M3's default tracking (0.1 to 0.5 sp) is wider than the prototype's text.
+private fun TextStyle.inter() = copy(fontFamily = Inter, letterSpacing = 0.sp)
 
 private val Type = Typography().run {
     copy(

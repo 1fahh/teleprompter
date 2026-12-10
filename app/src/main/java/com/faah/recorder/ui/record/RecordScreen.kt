@@ -96,6 +96,7 @@ import com.faah.recorder.data.RecordOrientation
 import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
+import com.faah.recorder.ui.theme.Inter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -434,6 +435,7 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                 effectsAvailable = effectsAvailable,
                 isRecording = recState.isActive,
                 landscape = landscape,
+                mirror = mirror,
                 onPrompterChange = app.settings::updatePrompter,
                 onCameraChange = { transform -> app.settings.updateCamera(transform) },
                 onEditBox = {
@@ -460,14 +462,14 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
             title = {
                 Text(
                     "Gravação em andamento",
-                    style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(fontFamily = Inter, fontSize = 19.sp, fontWeight = FontWeight.Bold),
                     color = Faah.Text,
                 )
             },
             text = {
                 Text(
                     "Quer salvar o take até agora ou descartar?",
-                    style = TextStyle(fontSize = 15.sp),
+                    style = TextStyle(fontFamily = Inter, fontSize = 15.sp),
                     color = Faah.Muted,
                 )
             },
@@ -477,16 +479,16 @@ fun RecordScreen(scriptId: String, onBack: () -> Unit, onTakeSaved: (takeId: Str
                         confirmLeave = false
                         engine.stop()
                     }) {
-                        Text("Salvar", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.Text)
+                        Text("Salvar", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.Text)
                     }
                     TextButton(onClick = {
                         confirmLeave = false
                         discard()
                     }) {
-                        Text("Descartar", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.DangerText)
+                        Text("Descartar", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.DangerText)
                     }
                     TextButton(onClick = { confirmLeave = false }) {
-                        Text("Continuar gravando", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.Muted)
+                        Text("Continuar gravando", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = Faah.Muted)
                     }
                 }
             },
@@ -551,7 +553,7 @@ private fun FocusRing(mark: FocusMark, alpha: Animatable<Float, AnimationVector1
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black.copy(alpha = 0.6f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
-                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                style = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                 color = Color.White,
             )
         }
@@ -570,7 +572,7 @@ private fun NoteBubble(text: String, modifier: Modifier) {
     ) {
         Text(
             text,
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+            style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
             color = Faah.Ink,
         )
     }
@@ -587,12 +589,12 @@ private fun CountdownOverlay(remaining: Int) {
     ) {
         Text(
             remaining.toString(),
-            style = TextStyle(fontSize = 140.sp, lineHeight = 140.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            style = TextStyle(fontFamily = Inter, fontSize = 140.sp, lineHeight = 140.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             color = Color.White,
         )
         Text(
             "Toque no X para cancelar",
-            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium),
             color = Color(0xFFE4E4E7),
         )
     }
@@ -610,14 +612,14 @@ private fun CameraRequired(onBack: () -> Unit, onOpenSettings: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text(
                 "Precisamos da câmera",
-                style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(fontFamily = Inter, fontSize = 22.sp, fontWeight = FontWeight.Bold),
                 color = Faah.Text,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 "O Faah grava você com a câmera frontal e mostra o texto na tela. Permita o acesso à câmera nas configurações do aparelho.",
-                style = TextStyle(fontSize = 15.sp),
+                style = TextStyle(fontFamily = Inter, fontSize = 15.sp),
                 color = Faah.Muted,
                 textAlign = TextAlign.Center,
             )
@@ -633,7 +635,7 @@ private fun CameraRequired(onBack: () -> Unit, onOpenSettings: () -> Unit) {
             ) {
                 Text(
                     "Abrir configurações",
-                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                    style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                     color = Faah.Ink,
                 )
             }

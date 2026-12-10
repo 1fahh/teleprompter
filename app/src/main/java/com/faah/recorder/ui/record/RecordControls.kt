@@ -58,6 +58,7 @@ import com.faah.recorder.data.formatClock
 import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
+import com.faah.recorder.ui.theme.Inter
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val Glass = Color.White.copy(alpha = 0.14f)
@@ -109,10 +110,10 @@ fun BoxScope.RecordDock(
             landscape = landscape,
             downDescription = "Letra menor",
             onDown = { onFontStep(-1) },
-            downLabel = { Text("A", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = Color.White) },
+            downLabel = { Text("A", style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.Bold), color = Color.White) },
             upDescription = "Letra maior",
             onUp = { onFontStep(1) },
-            upLabel = { Text("A", style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold), color = Color.White) },
+            upLabel = { Text("A", style = TextStyle(fontFamily = Inter, fontSize = 19.sp, fontWeight = FontWeight.Bold), color = Color.White) },
         )
     }
 
@@ -242,13 +243,14 @@ fun NoMicChip(modifier: Modifier = Modifier) {
         LucideIcon(Ic.Mic, null, tint = Faah.Muted, size = 16.dp)
         Text(
             "Sem microfone: o vídeo sai sem áudio",
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(fontFamily = Inter, fontSize = 13.sp, fontWeight = FontWeight.Medium),
             color = Faah.Text,
         )
     }
 }
 
 private val ClockStyle = TextStyle(
+    fontFamily = Inter,
     fontSize = 15.sp,
     fontWeight = FontWeight.SemiBold,
     fontFeatureSettings = "tnum",
@@ -358,10 +360,10 @@ private fun Stepper(
         ) {
             Text(
                 value.toString(),
-                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 color = Color.White,
             )
-            Text(unit, style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium), color = Dim)
+            Text(unit, style = TextStyle(fontFamily = Inter, fontSize = 10.sp, fontWeight = FontWeight.Medium), color = Dim)
         }
     }
     val container = Modifier

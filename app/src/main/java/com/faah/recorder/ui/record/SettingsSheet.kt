@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -24,10 +27,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
@@ -63,6 +68,7 @@ import com.faah.recorder.data.RecordOrientation
 import com.faah.recorder.ui.Ic
 import com.faah.recorder.ui.LucideIcon
 import com.faah.recorder.ui.theme.Faah
+import com.faah.recorder.ui.theme.Inter
 import kotlin.math.roundToInt
 
 private val Outline = Color(0xFF3A3A3F)
@@ -77,6 +83,7 @@ fun SettingsSheet(
     effectsAvailable: Boolean,
     isRecording: Boolean,
     landscape: Boolean,
+    mirror: Boolean,
     onPrompterChange: ((PrompterSettings) -> PrompterSettings) -> Unit,
     onCameraChange: ((CameraSettings) -> CameraSettings) -> Unit,
     onEditBox: () -> Unit,
@@ -86,11 +93,19 @@ fun SettingsSheet(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val body: @Composable (fillHeight: Boolean) -> Unit = { fillHeight ->
         Column(Modifier.fillMaxWidth().then(if (fillHeight) Modifier.fillMaxHeight().padding(top = 16.dp) else Modifier)) {
-            Text(
-                "Ajustes",
-                style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Ajustes",
+                    style = TextStyle(fontFamily = Inter, fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                    LucideIcon(Ic.Close, "Fechar", size = 22.dp, tint = Faah.Text)
+                }
+            }
             PrimaryTabRow(selectedTabIndex = tab, containerColor = Faah.Surface, contentColor = Faah.Text) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Teleprompter") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Câmera") })
@@ -127,18 +142,27 @@ fun SettingsSheet(
                     .background(Color.Black.copy(alpha = 0.5f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             )
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
+            // The panel sits on the side away from the camera and the teleprompter box, so it never covers them.
+            Surface(
+                modifier = Modifier
+                    .align(if (mirror) Alignment.CenterStart else Alignment.CenterEnd)
                     .fillMaxHeight()
                     .width(400.dp)
-                    .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-                    .background(Faah.Surface)
                     // Absorbs taps on the panel so they do not reach the scrim behind it.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+                shape = if (mirror) {
+                    RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                } else {
+                    RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+                },
+                color = Faah.Surface,
+                contentColor = Faah.Text,
             ) {
-                body(true)
+                // Only the edge that touches the screen edge needs the cutout inset.
+                val edge = if (mirror) WindowInsetsSides.Start else WindowInsetsSides.End
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(edge + WindowInsetsSides.Vertical))) {
+                    body(true)
+                }
             }
         }
     } else {
@@ -225,7 +249,7 @@ private fun TeleprompterTab(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Contagem antes de gravar", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
+        Text("Contagem antes de gravar", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PrompterSettings.COUNTDOWN_OPTIONS.forEach { seconds ->
                 Chip(
@@ -250,7 +274,7 @@ private fun TeleprompterTab(
     ) {
         Text(
             "Rolar o texto junto com a gravação",
-            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium),
             modifier = Modifier.padding(end = 16.dp),
         )
         Switch(
@@ -268,7 +292,7 @@ private fun TeleprompterTab(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Orientação", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
+        Text("Orientação", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -294,7 +318,7 @@ private fun TeleprompterTab(
                 ) {
                     Text(
                         option.label,
-                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                        style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                         color = if (selected) Faah.Ink else Faah.Text,
                     )
                 }
@@ -313,7 +337,7 @@ private fun TeleprompterTab(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LucideIcon(Ic.Move, null, tint = Faah.Text, size = 18.dp)
-            Text("Mover e redimensionar a caixa", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+            Text("Mover e redimensionar a caixa", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
         }
     }
 
@@ -322,7 +346,7 @@ private fun TeleprompterTab(
         modifier = Modifier.fillMaxWidth().height(40.dp),
         colors = ButtonDefaults.textButtonColors(contentColor = Faah.Muted),
     ) {
-        Text("Voltar a caixa para perto da câmera", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
+        Text("Voltar a caixa para perto da câmera", style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.Medium))
     }
 }
 
@@ -330,8 +354,8 @@ private fun TeleprompterTab(
 private fun LabeledControl(label: String, value: String, control: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
-            Text(value, style = TextStyle(fontSize = 15.sp), color = Faah.Muted)
+            Text(label, style = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+            Text(value, style = TextStyle(fontFamily = Inter, fontSize = 15.sp), color = Faah.Muted)
         }
         control()
     }
@@ -355,7 +379,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         ) {
             Text(
                 label,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                style = TextStyle(fontFamily = Inter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                 color = if (selected) Faah.Ink else Faah.Text,
             )
         }
