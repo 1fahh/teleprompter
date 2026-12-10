@@ -172,8 +172,6 @@ private fun ReviewContent(
 
     val player = remember(file) {
         ExoPlayer.Builder(context).build().apply {
-            // Closest sync frame, not the one before it: while dragging, the picture then matches the thumb.
-            setSeekParameters(SeekParameters.CLOSEST_SYNC)
             setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
             prepare()
             playWhenReady = fresh
@@ -277,7 +275,7 @@ private fun ReviewContent(
  */
 @UnstableApi
 @Composable
-private fun BoxScope.VideoControls(player: Player, fallbackDurationMs: Long) {
+private fun BoxScope.VideoControls(player: ExoPlayer, fallbackDurationMs: Long) {
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var ended by remember(player) { mutableStateOf(false) }
     var playerDurationMs by remember(player) { mutableLongStateOf(0L) }
@@ -439,6 +437,8 @@ private fun BoxScope.VideoControls(player: Player, fallbackDurationMs: Long) {
             dragging = scrubbing,
             progress = progress,
             onDragStart = { fraction ->
+                // Keyframe seeks while dragging keep the picture under the thumb; the release seek is exact.
+                player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                 scrubMs = fractionToMs(fraction)
                 scrubbing = true
             },
@@ -447,6 +447,7 @@ private fun BoxScope.VideoControls(player: Player, fallbackDurationMs: Long) {
                 val ms = fractionToMs(fraction)
                 scrubbing = false
                 scrubMs = ms
+                player.setSeekParameters(SeekParameters.EXACT)
                 player.seekTo(ms)
                 positionMs = ms
                 interactions++
